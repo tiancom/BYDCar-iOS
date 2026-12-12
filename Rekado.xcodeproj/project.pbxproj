@@ -1,0 +1,458 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		7851E9D41460C08A69D2BF0E /* RekadoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46867C4F6D3D4C941548198E /* RekadoApp.swift */; };
+		AA16816E5464E6B57972F78A /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DF14DA93BFD8F73F0A9D2D9 /* RootView.swift */; };
+		BA137C3AEB4B80CEBAC432E6 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8805229C85724E5170BA429 /* Models.swift */; };
+		1F6FB8ECFB20F1A38E107731 /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BC163E2950988D7FE27994E /* Preferences.swift */; };
+		8CC9B3AD44B740D27F30A7AD /* LogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B56BD98FB4BD5789CD11E418 /* LogStore.swift */; };
+		7A30374E944392047DFC6649 /* PayloadLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC45A9C33870EEB921D144D1 /* PayloadLibrary.swift */; };
+		D0BCA70DFEB991A6C64728D4 /* SerialNumberChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = D87263F09F5477E86B765EBB /* SerialNumberChecker.swift */; };
+		890A79105A4BF48171449523 /* BridgeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 617BA8101236B1627FB93F60 /* BridgeClient.swift */; };
+		4E1324A45527D5B04A7FE38B /* InjectionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EF1F3838EF323A4343D9C9B /* InjectionEngine.swift */; };
+		915A1BED0A129D5BD9FB53E7 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDBB98A06270BD68364D455 /* DesignSystem.swift */; };
+		FC6BD41CF47AEB078E549D8E /* PayloadsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1256A1D42864732CEC34B517 /* PayloadsView.swift */; };
+		3A2BFF51CC4D668E668B5DFF /* DownloadPayloadSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AD31B30B121608EA0D7BE88 /* DownloadPayloadSheet.swift */; };
+		40022D79882BFBF69E6FF594 /* InjectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1262689EB57411C110FCB58A /* InjectView.swift */; };
+		C506B03AF271AA3833BD93CB /* ToolsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64901F684370382D2CBBFEC3 /* ToolsView.swift */; };
+		E962B4CB33EBC4EA47EE7223 /* SerialCheckerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 778AB3F0EAB92B629B230586 /* SerialCheckerView.swift */; };
+		61A0714C359A16773E29F05D /* BarcodeScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43F1B374E6A03B8383BCBD3B /* BarcodeScannerView.swift */; };
+		D95CBA23D1A070C94B2A661A /* GuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D77ADC806975B29F2B68437 /* GuideView.swift */; };
+		58065211BE2430646373FA28 /* LogsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E67041C87D48484F97BA82EF /* LogsView.swift */; };
+		DFB1BAC7E277DBD6F03DB8B1 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 231F8BA071DE037E176E3E33 /* SettingsView.swift */; };
+		E9DA3AB12B4B989067D61406 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9293988A4F24AC61A628CC7C /* AboutView.swift */; };
+		B0237D3616875AAE4DBEE4A3 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D0D4344AB022A0DCEEAB2CF0 /* Assets.xcassets */; };
+		10D36A2BD5C3892BE26CB46D /* Payloads in Resources */ = {isa = PBXBuildFile; fileRef = 30C2462BC2D3009DA3544E2B /* Payloads */; };
+		45EE34D219CC53D65BBC26B0 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5994963D1B3A3BCB44C1F943 /* PrivacyInfo.xcprivacy */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		38B1A894012B2188434A1C63 /* Rekado.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Rekado.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		46867C4F6D3D4C941548198E /* RekadoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RekadoApp.swift; sourceTree = "<group>"; };
+		2DF14DA93BFD8F73F0A9D2D9 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		A8805229C85724E5170BA429 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		6BC163E2950988D7FE27994E /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preferences.swift; sourceTree = "<group>"; };
+		B56BD98FB4BD5789CD11E418 /* LogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogStore.swift; sourceTree = "<group>"; };
+		DC45A9C33870EEB921D144D1 /* PayloadLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PayloadLibrary.swift; sourceTree = "<group>"; };
+		D87263F09F5477E86B765EBB /* SerialNumberChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerialNumberChecker.swift; sourceTree = "<group>"; };
+		617BA8101236B1627FB93F60 /* BridgeClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeClient.swift; sourceTree = "<group>"; };
+		8EF1F3838EF323A4343D9C9B /* InjectionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InjectionEngine.swift; sourceTree = "<group>"; };
+		5FDBB98A06270BD68364D455 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
+		1256A1D42864732CEC34B517 /* PayloadsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PayloadsView.swift; sourceTree = "<group>"; };
+		4AD31B30B121608EA0D7BE88 /* DownloadPayloadSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadPayloadSheet.swift; sourceTree = "<group>"; };
+		1262689EB57411C110FCB58A /* InjectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InjectView.swift; sourceTree = "<group>"; };
+		64901F684370382D2CBBFEC3 /* ToolsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolsView.swift; sourceTree = "<group>"; };
+		778AB3F0EAB92B629B230586 /* SerialCheckerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerialCheckerView.swift; sourceTree = "<group>"; };
+		43F1B374E6A03B8383BCBD3B /* BarcodeScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodeScannerView.swift; sourceTree = "<group>"; };
+		6D77ADC806975B29F2B68437 /* GuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuideView.swift; sourceTree = "<group>"; };
+		E67041C87D48484F97BA82EF /* LogsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogsView.swift; sourceTree = "<group>"; };
+		231F8BA071DE037E176E3E33 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		9293988A4F24AC61A628CC7C /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
+		D0D4344AB022A0DCEEAB2CF0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		30C2462BC2D3009DA3544E2B /* Payloads */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Payloads; sourceTree = "<group>"; };
+		26858F66DF8624867574B286 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		5994963D1B3A3BCB44C1F943 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C18F88D444D8FE65E18D39E9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		4EAE695AD1F489F78EA3E1C6 = {
+			isa = PBXGroup;
+			children = (
+				D36540CDAA07DF7F5828251E /* Rekado */,
+				1D5F545FBA1B7116946BB4C6 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		1D5F545FBA1B7116946BB4C6 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				38B1A894012B2188434A1C63 /* Rekado.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D36540CDAA07DF7F5828251E /* Rekado */ = {
+			isa = PBXGroup;
+			children = (
+				267AEBE1BACFD8AB573455B5 /* App */,
+				647E7164A06FF71518326D10 /* Core */,
+				A9AE7DB7DE0391BBB4A4BE96 /* Design */,
+				F425C204D2AAB06B51B2761D /* Features */,
+				D0D4344AB022A0DCEEAB2CF0 /* Assets.xcassets */,
+				186D79993FF9C298AC7C0B58 /* Resources */,
+				26858F66DF8624867574B286 /* Info.plist */,
+				5994963D1B3A3BCB44C1F943 /* PrivacyInfo.xcprivacy */,
+			);
+			path = Rekado;
+			sourceTree = "<group>";
+		};
+		186D79993FF9C298AC7C0B58 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				30C2462BC2D3009DA3544E2B /* Payloads */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		267AEBE1BACFD8AB573455B5 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				46867C4F6D3D4C941548198E /* RekadoApp.swift */,
+				2DF14DA93BFD8F73F0A9D2D9 /* RootView.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		647E7164A06FF71518326D10 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				A8805229C85724E5170BA429 /* Models.swift */,
+				6BC163E2950988D7FE27994E /* Preferences.swift */,
+				B56BD98FB4BD5789CD11E418 /* LogStore.swift */,
+				DC45A9C33870EEB921D144D1 /* PayloadLibrary.swift */,
+				D87263F09F5477E86B765EBB /* SerialNumberChecker.swift */,
+				617BA8101236B1627FB93F60 /* BridgeClient.swift */,
+				8EF1F3838EF323A4343D9C9B /* InjectionEngine.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		A9AE7DB7DE0391BBB4A4BE96 /* Design */ = {
+			isa = PBXGroup;
+			children = (
+				5FDBB98A06270BD68364D455 /* DesignSystem.swift */,
+			);
+			path = Design;
+			sourceTree = "<group>";
+		};
+		F425C204D2AAB06B51B2761D /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				827BAF11EC65F7255F09631C /* About */,
+				FCCAC168C4C7A4EEC67456CF /* Guide */,
+				71FBB833381805E39DC35068 /* Logs */,
+				63489F8C755844CEF5C44C3F /* Payloads */,
+				EB0BF6826EADEF85DAAFF1CC /* Serial */,
+				05111BEF5D95888955B270D4 /* Settings */,
+				AF8E4D5C931681D1B01E8A21 /* Tools */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		827BAF11EC65F7255F09631C /* About */ = {
+			isa = PBXGroup;
+			children = (
+				9293988A4F24AC61A628CC7C /* AboutView.swift */,
+			);
+			path = About;
+			sourceTree = "<group>";
+		};
+		FCCAC168C4C7A4EEC67456CF /* Guide */ = {
+			isa = PBXGroup;
+			children = (
+				6D77ADC806975B29F2B68437 /* GuideView.swift */,
+			);
+			path = Guide;
+			sourceTree = "<group>";
+		};
+		71FBB833381805E39DC35068 /* Logs */ = {
+			isa = PBXGroup;
+			children = (
+				E67041C87D48484F97BA82EF /* LogsView.swift */,
+			);
+			path = Logs;
+			sourceTree = "<group>";
+		};
+		63489F8C755844CEF5C44C3F /* Payloads */ = {
+			isa = PBXGroup;
+			children = (
+				1256A1D42864732CEC34B517 /* PayloadsView.swift */,
+				4AD31B30B121608EA0D7BE88 /* DownloadPayloadSheet.swift */,
+				1262689EB57411C110FCB58A /* InjectView.swift */,
+			);
+			path = Payloads;
+			sourceTree = "<group>";
+		};
+		EB0BF6826EADEF85DAAFF1CC /* Serial */ = {
+			isa = PBXGroup;
+			children = (
+				778AB3F0EAB92B629B230586 /* SerialCheckerView.swift */,
+				43F1B374E6A03B8383BCBD3B /* BarcodeScannerView.swift */,
+			);
+			path = Serial;
+			sourceTree = "<group>";
+		};
+		05111BEF5D95888955B270D4 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				231F8BA071DE037E176E3E33 /* SettingsView.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		AF8E4D5C931681D1B01E8A21 /* Tools */ = {
+			isa = PBXGroup;
+			children = (
+				64901F684370382D2CBBFEC3 /* ToolsView.swift */,
+			);
+			path = Tools;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		ACC9652797AB670E77D9DAEA /* Rekado */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 567D708FFF24894E3BA8A1EA /* Build configuration list for PBXNativeTarget "Rekado" */;
+			buildPhases = (
+				C4D5163706E5908DC9E032F3 /* Sources */,
+				C18F88D444D8FE65E18D39E9 /* Frameworks */,
+				4FDAD6DB49035FA75C21467D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Rekado;
+			productName = Rekado;
+			productReference = 38B1A894012B2188434A1C63 /* Rekado.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					ACC9652797AB670E77D9DAEA = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = A398ADF708D98B239E23EDD1 /* Build configuration list for PBXProject "Rekado" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 4EAE695AD1F489F78EA3E1C6;
+			productRefGroup = 1D5F545FBA1B7116946BB4C6 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				ACC9652797AB670E77D9DAEA /* Rekado */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		4FDAD6DB49035FA75C21467D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B0237D3616875AAE4DBEE4A3 /* Assets.xcassets in Resources */,
+				10D36A2BD5C3892BE26CB46D /* Payloads in Resources */,
+				45EE34D219CC53D65BBC26B0 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C4D5163706E5908DC9E032F3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7851E9D41460C08A69D2BF0E /* RekadoApp.swift in Sources */,
+				AA16816E5464E6B57972F78A /* RootView.swift in Sources */,
+				BA137C3AEB4B80CEBAC432E6 /* Models.swift in Sources */,
+				1F6FB8ECFB20F1A38E107731 /* Preferences.swift in Sources */,
+				8CC9B3AD44B740D27F30A7AD /* LogStore.swift in Sources */,
+				7A30374E944392047DFC6649 /* PayloadLibrary.swift in Sources */,
+				D0BCA70DFEB991A6C64728D4 /* SerialNumberChecker.swift in Sources */,
+				890A79105A4BF48171449523 /* BridgeClient.swift in Sources */,
+				4E1324A45527D5B04A7FE38B /* InjectionEngine.swift in Sources */,
+				915A1BED0A129D5BD9FB53E7 /* DesignSystem.swift in Sources */,
+				FC6BD41CF47AEB078E549D8E /* PayloadsView.swift in Sources */,
+				3A2BFF51CC4D668E668B5DFF /* DownloadPayloadSheet.swift in Sources */,
+				40022D79882BFBF69E6FF594 /* InjectView.swift in Sources */,
+				C506B03AF271AA3833BD93CB /* ToolsView.swift in Sources */,
+				E962B4CB33EBC4EA47EE7223 /* SerialCheckerView.swift in Sources */,
+				61A0714C359A16773E29F05D /* BarcodeScannerView.swift in Sources */,
+				D95CBA23D1A070C94B2A661A /* GuideView.swift in Sources */,
+				58065211BE2430646373FA28 /* LogsView.swift in Sources */,
+				DFB1BAC7E277DBD6F03DB8B1 /* SettingsView.swift in Sources */,
+				E9DA3AB12B4B989067D61406 /* AboutView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		54458BE9CBAFFCBAC8871346 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		C8E023D0EDFF84F5F18BBE90 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		CAA09E8F80120188EC628324 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 121;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Rekado/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 5.4;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pavelrekun.rekado.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		7E3B7684039516EF3CECD9A8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 121;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Rekado/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 5.4;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pavelrekun.rekado.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A398ADF708D98B239E23EDD1 /* Build configuration list for PBXProject "Rekado" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				54458BE9CBAFFCBAC8871346 /* Debug */,
+				C8E023D0EDFF84F5F18BBE90 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		567D708FFF24894E3BA8A1EA /* Build configuration list for PBXNativeTarget "Rekado" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CAA09E8F80120188EC628324 /* Debug */,
+				7E3B7684039516EF3CECD9A8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}
