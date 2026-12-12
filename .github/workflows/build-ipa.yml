@@ -1,0 +1,278 @@
+name: Build BYD 控车 IPA
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      export_method:
+        description: "签名导出方式 (auto | development | ad-hoc | app-store-connect | enterprise)"
+        required: false
+        default: auto
+        type: choice
+        options: [auto, development, ad-hoc, app-store-connect, enterprise]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: byd-ipa-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PROJECT: BYDCar.xcodeproj
+  SCHEME: BYDCar
+  BUNDLE_ID_DEFAULT: com.qinl.car.pub.ios
+  TEAM_ID_DEFAULT: UMGBYY432X
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          set -euo pipefail
+          XC=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
+          echo "Using $XC"
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+
+      - name: Validate project file
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re, pathlib
+          s = pathlib.Path('BYDCar.xcodeproj/project.pbxproj').read_text()
+          ids = set(re.findall(r'^\t\t([0-9A-F]{24}) ', s, re.M))
+          refs = set(re.findall(r'\b([0-9A-F]{24})\b', s))
+          missing = refs - ids
+          assert not missing, f'undefined refs: {missing}'
+          assert s.count('{') == s.count('}'), 'unbalanced braces'
+          print('project.pbxproj OK,', len(ids), 'objects')
+          PY
+
+      - name: Detect signing assets
+        id: signcheck
+        env:
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          PROVISIONING_PROFILE_BASE64: ${{ secrets.PROVISIONING_PROFILE_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+        run: |
+          if [ -n "$BUILD_CERTIFICATE_BASE64" ] && [ -n "$PROVISIONING_PROFILE_BASE64" ] && [ -n "$P12_PASSWORD" ]; then
+            echo "signing=1" >> "$GITHUB_OUTPUT"
+            echo "Signing secrets found — the IPA will be built."
+          else
+            echo "signing=0" >> "$GITHUB_OUTPUT"
+            echo "::warning::Signing secrets missing — only compile check will run."
+          fi
+
+      - name: Compile (unsigned, no secrets needed)
+        if: steps.signcheck.outputs.signing != '1'
+        run: |
+          set -euo pipefail
+          xcodebuild build \
+            -project "$PROJECT" -scheme "$SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            BYD_BUNDLE_ID="$BUNDLE_ID_DEFAULT" \
+            BYD_TEAM_ID="$TEAM_ID_DEFAULT" \
+            BYD_PROFILE_NAME="" | tee "$RUNNER_TEMP/build.log"
+          echo "✅ 编译检查通过（未签名）。填入 secrets 即可产出 IPA。"
+
+      # ---------- Signed path ----------
+      - name: Install signing assets
+        if: steps.signcheck.outputs.signing == '1'
+        env:
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          PROVISIONING_PROFILE_BASE64: ${{ secrets.PROVISIONING_PROFILE_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          CERT_PATH="$RUNNER_TEMP/build_certificate.p12"
+          PROFILE_PATH="$RUNNER_TEMP/profile.mobileprovision"
+          PROFILE_PLIST="$RUNNER_TEMP/profile.plist"
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          KC_PASS="${KEYCHAIN_PASSWORD:-Rekado2026}"
+
+          printf '%s' "$BUILD_CERTIFICATE_BASE64" | tr -d ' \t\r\n' | openssl base64 -d -A -out "$CERT_PATH"
+          printf '%s' "$PROVISIONING_PROFILE_BASE64" | tr -d ' \t\r\n' | openssl base64 -d -A -out "$PROFILE_PATH"
+
+          security create-keychain -p "$KC_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KC_PASS" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KC_PASS" "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH" login.keychain-db
+
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          cp "$PROFILE_PATH" ~/Library/MobileDevice/Provisioning\ Profiles/
+
+          security cms -D -i "$PROFILE_PATH" > "$PROFILE_PLIST"
+          TEAM_ID=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$PROFILE_PLIST")
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$PROFILE_PLIST")
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$PROFILE_PLIST" | cut -d. -f2-)
+          GET_TASK_ALLOW=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:get-task-allow' "$PROFILE_PLIST" 2>/dev/null || echo "false")
+          PROVISIONS_ALL=$(/usr/libexec/PlistBuddy -c 'Print :ProvisionsAllDevices' "$PROFILE_PLIST" 2>/dev/null || echo "false")
+
+          if [ -z "$BUNDLE_ID" ] || [ "$BUNDLE_ID" = "*" ]; then
+            BUNDLE_ID="$BUNDLE_ID_DEFAULT"
+            echo "::warning::Wildcard App ID; falling back to $BUNDLE_ID"
+          fi
+
+          # Resolve export method + code signing identity from the profile type.
+          INPUT_METHOD="${{ github.event.inputs.export_method || 'auto' }}"
+          if [ "$INPUT_METHOD" = "auto" ]; then
+            if [ "$PROVISIONS_ALL" = "true" ]; then METHOD="enterprise"; IDENTITY="Apple Distribution"
+            elif [ "$GET_TASK_ALLOW" = "true" ]; then METHOD="development"; IDENTITY="Apple Development"
+            else METHOD="ad-hoc"; IDENTITY="Apple Distribution"; fi
+          else
+            METHOD="$INPUT_METHOD"
+            if [ "$METHOD" = "development" ]; then IDENTITY="Apple Development"; else IDENTITY="Apple Distribution"; fi
+          fi
+
+          echo "TEAM_ID=$TEAM_ID" >> "$GITHUB_ENV"
+          echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
+          echo "BUNDLE_ID=$BUNDLE_ID" >> "$GITHUB_ENV"
+          echo "RESOLVED_METHOD=$METHOD" >> "$GITHUB_ENV"
+          echo "CODE_SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+
+          echo "----------------------------------------"
+          echo "Identity : $IDENTITY"
+          echo "Profile  : $PROFILE_NAME"
+          echo "Bundle ID: $BUNDLE_ID"
+          echo "Method   : $METHOD"
+          echo "Team     : $TEAM_ID"
+          echo "----------------------------------------"
+
+      - name: Archive
+        if: steps.signcheck.outputs.signing == '1'
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project "$PROJECT" -scheme "$SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/BYDCar.xcarchive" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            CODE_SIGN_IDENTITY="$CODE_SIGN_IDENTITY" \
+            BYD_BUNDLE_ID="$BUNDLE_ID" \
+            BYD_TEAM_ID="$TEAM_ID" \
+            BYD_PROFILE_NAME="$PROFILE_NAME" | tee "$RUNNER_TEMP/archive.log"
+
+      - name: Export IPA
+        if: steps.signcheck.outputs.signing == '1'
+        run: |
+          set -euo pipefail
+          EXPORT_PLIST="$RUNNER_TEMP/ExportOptions.plist"
+          cp scripts/ExportOptions.plist "$EXPORT_PLIST"
+          /usr/libexec/PlistBuddy -c "Set :method $RESOLVED_METHOD" "$EXPORT_PLIST"
+          /usr/libexec/PlistBuddy -c "Set :teamID $TEAM_ID" "$EXPORT_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles dict" "$EXPORT_PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:$BUNDLE_ID string $PROFILE_NAME" "$EXPORT_PLIST" || true
+          cat "$EXPORT_PLIST"
+          mkdir -p "$RUNNER_TEMP/export"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/BYDCar.xcarchive" \
+            -exportOptionsPlist "$EXPORT_PLIST" \
+            -exportPath "$RUNNER_TEMP/export" | tee "$RUNNER_TEMP/export.log"
+          ls -la "$RUNNER_TEMP/export"
+          cp "$RUNNER_TEMP/export/BYDCar.ipa" "$RUNNER_TEMP/Rekado.ipa"
+          echo "** EXPORT SUCCEEDED **"
+
+      - name: Build OTA manifest and install page
+        if: steps.signcheck.outputs.signing == '1'
+        id: ota
+        run: |
+          set -euo pipefail
+          VERSION="3.26.209"; BUILD="209"
+          REPO="${{ github.repository }}"
+          IPA_URL="https://github.com/$REPO/releases/latest/download/BYDCar.ipa"
+          cat > "$RUNNER_TEMP/manifest.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>items</key><array><dict>
+          <key>assets</key><array><dict>
+          <key>kind</key><string>software-package</string>
+          <key>url</key><string>$IPA_URL</string>
+          </dict></array>
+          <key>metadata</key><dict>
+          <key>bundle-identifier</key><string>$BUNDLE_ID</string>
+          <key>bundle-version</key><string>$BUILD</string>
+          <key>kind</key><string>software</string>
+          <key>title</key><string>BYD 控车</string>
+          </dict></dict></array></dict></plist>
+          EOF
+          cat > "$RUNNER_TEMP/install.html" <<EOF
+          <!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>安装 BYD 控车</title>
+          <style>body{font-family:-apple-system,system-ui;margin:0;padding:40px 20px;background:#f5f6f8;color:#111;text-align:center}
+          a{display:inline-block;margin-top:24px;padding:14px 28px;background:#0d2b55;color:#fff;border-radius:12px;text-decoration:none;font-size:17px}
+          p{color:#555;line-height:1.6}code{background:#e8eaed;padding:2px 6px;border-radius:4px}</style></head><body>
+          <h1>BYD 控车</h1><p>版本 $VERSION (build $BUILD)</p>
+          <a href="itms-services://?action=download-manifest&amp;url=https://github.com/$REPO/releases/latest/download/manifest.plist">安装到 iPhone</a>
+          <p style="margin-top:28px;font-size:13px">请用 <b>Safari</b> 打开本页。若首次打开提示“未受信任的开发者”，请到 设置 → 通用 → VPN 与设备管理 中信任描述文件。</p>
+          <p style="font-size:12px">签名方式：$RESOLVED_METHOD</p>
+          </body></html>
+          EOF
+          echo "ipa_url=$IPA_URL" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+
+      - name: Upload IPA
+        if: steps.signcheck.outputs.signing == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: byd-car-ipa
+          path: |
+            ${{ runner.temp }}/Rekado.ipa
+            ${{ runner.temp }}/manifest.plist
+            ${{ runner.temp }}/install.html
+
+      - name: Publish release
+        if: steps.signcheck.outputs.signing == '1'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: BYD 控车 build ${{ github.run_number }}
+          body: |
+            BYD 控车 iOS 版 · 3.26.209
+            版本 3.26.209 · build 209 · 签名方式 ${{ env.RESOLVED_METHOD }}
+
+            **iPhone 安装（Safari 打开）**
+            https://github.com/${{ github.repository }}/releases/latest/download/install.html
+
+            **IPA 直链（电脑下载）**
+            ${{ steps.ota.outputs.ipa_url }}
+          files: |
+            ${{ runner.temp }}/Rekado.ipa
+            ${{ runner.temp }}/manifest.plist
+            ${{ runner.temp }}/install.html
+
+      - name: Summary
+        run: |
+          {
+            echo "## BYD 控车 构建结果"
+            echo ""
+            if [ "${{ steps.signcheck.outputs.signing }}" = "1" ]; then
+              echo "✅ 签名 IPA 已生成并发布。"
+              echo ""
+              echo "- **iPhone 安装页（Safari）**: https://github.com/${{ github.repository }}/releases/latest/download/install.html"
+              echo "- **IPA 直链**: https://github.com/${{ github.repository }}/releases/latest/download/BYDCar.ipa"
+              echo "- 签名方式：${{ env.RESOLVED_METHOD }}"
+            else
+              echo "✅ 编译检查已通过（未签名）。"
+              echo "填入 4 个 secrets 后重新运行即可产出 IPA："
+              echo "\`BUILD_CERTIFICATE_BASE64\` / \`P12_PASSWORD\` / \`PROVISIONING_PROFILE_BASE64\` / \`KEYCHAIN_PASSWORD\`"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
