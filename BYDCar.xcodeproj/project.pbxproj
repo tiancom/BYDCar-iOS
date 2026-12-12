@@ -1,0 +1,343 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+/* Begin PBXBuildFile section */
+		8C10EC97AF7E84CD612D3DCA /* BYDCarApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09437470386DE164099B794D /* BYDCarApp.swift */; };
+		A473086467644DF06103AFB5 /* WebViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E25D115512EA1CBB1F38D8F /* WebViewController.swift */; };
+		B981F8700522914498274838 /* BLEService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8E3FAA778D2F4DA922EE06A /* BLEService.swift */; };
+		6AF506F11EFE80C10498ED7B /* LegacyFrames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 441121246ABF023ADC9B3E2C /* LegacyFrames.swift */; };
+		2BEDA9662513BEDA91D69C9D /* AppLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12BA3170F953000EDFD09CD3 /* AppLog.swift */; };
+		715F501E661D6151298177BE /* BridgeDispatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0E860A475DD34892EA1228C /* BridgeDispatcher.swift */; };
+		C75BD1BFE4B9641BAC4AA53C /* CmdLogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 924CFE5A7D779EBA6134603F /* CmdLogStore.swift */; };
+		1EB0E591BDE739C7A3F1B1C0 /* ConfigStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A6C6FA4655D0547B66BA2FC /* ConfigStore.swift */; };
+		32E1B992A51925C36C5729C0 /* CloudClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBE9F51F56C5E2B817E5834D /* CloudClient.swift */; };
+		BBB0438142A1EA4DCC2349CE /* UIAssets in Resources */ = {isa = PBXBuildFile; fileRef = 62A10C748CE5CF682C0C2DC6 /* UIAssets */; };
+		EC32B4D63D4230EBC5B4EBD5 /* Resources in Resources */ = {isa = PBXBuildFile; fileRef = F9ED0A31529A014CDF69D388 /* Resources */; };
+		B0237D3616875AAE4DBEE4A3 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D0D4344AB022A0DCEEAB2CF0 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+/* Begin PBXFileReference section */
+		09437470386DE164099B794D /* BYDCarApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BYDCarApp.swift; sourceTree = "<group>"; };
+		5E25D115512EA1CBB1F38D8F /* WebViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebViewController.swift; sourceTree = "<group>"; };
+		E8E3FAA778D2F4DA922EE06A /* BLEService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLEService.swift; sourceTree = "<group>"; };
+		441121246ABF023ADC9B3E2C /* LegacyFrames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyFrames.swift; sourceTree = "<group>"; };
+		12BA3170F953000EDFD09CD3 /* AppLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLog.swift; sourceTree = "<group>"; };
+		D0E860A475DD34892EA1228C /* BridgeDispatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeDispatcher.swift; sourceTree = "<group>"; };
+		924CFE5A7D779EBA6134603F /* CmdLogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CmdLogStore.swift; sourceTree = "<group>"; };
+		8A6C6FA4655D0547B66BA2FC /* ConfigStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigStore.swift; sourceTree = "<group>"; };
+		FBE9F51F56C5E2B817E5834D /* CloudClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudClient.swift; sourceTree = "<group>"; };
+		62A10C748CE5CF682C0C2DC6 /* UIAssets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = UIAssets; sourceTree = "<group>"; };
+		F9ED0A31529A014CDF69D388 /* Resources */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources; sourceTree = "<group>"; };
+		D0D4344AB022A0DCEEAB2CF0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		26858F66DF8624867574B286 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		6F77BFED5B972834CDEDA764 /* BYDCar.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BYDCar.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+/* Begin PBXFrameworksBuildPhase section */
+		C18F88D444D8FE65E18D39E9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+/* Begin PBXGroup section */
+		4EAE695AD1F489F78EA3E1C6 = {
+			isa = PBXGroup;
+			children = (
+				EC5CF9CB5E228237299F87B8 /* BYDCar */,
+				1D5F545FBA1B7116946BB4C6 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		1D5F545FBA1B7116946BB4C6 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				6F77BFED5B972834CDEDA764 /* BYDCar.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		EC5CF9CB5E228237299F87B8 /* BYDCar */ = {
+			isa = PBXGroup;
+			children = (
+				EC5CF9CB5E228237299F87B8 /* BYDCar */,
+				D0D4344AB022A0DCEEAB2CF0 /* Assets.xcassets */,
+				62A10C748CE5CF682C0C2DC6 /* UIAssets */,
+				F9ED0A31529A014CDF69D388 /* Resources */,
+				26858F66DF8624867574B286 /* Info.plist */,
+			);
+			path = BYDCar;
+			sourceTree = "<group>";
+		};
+		EC5CF9CB5E228237299F87B8 /* BYDCar */ = {
+			isa = PBXGroup;
+			children = (
+				A1CCD4E840789CB533D41925 /* App */,
+				1D294C114BDF53E0B4CECFE4 /* BLE */,
+				5F83FEADD1B2DFBD71F95188 /* Bridge */,
+				8CC06A4482A13F8814B16DE7 /* Cloud */,
+			);
+			path = BYDCar;
+			sourceTree = "<group>";
+		};
+		A1CCD4E840789CB533D41925 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				09437470386DE164099B794D /* BYDCarApp.swift */,
+				5E25D115512EA1CBB1F38D8F /* WebViewController.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		1D294C114BDF53E0B4CECFE4 /* BLE */ = {
+			isa = PBXGroup;
+			children = (
+				E8E3FAA778D2F4DA922EE06A /* BLEService.swift */,
+				441121246ABF023ADC9B3E2C /* LegacyFrames.swift */,
+			);
+			path = BLE;
+			sourceTree = "<group>";
+		};
+		5F83FEADD1B2DFBD71F95188 /* Bridge */ = {
+			isa = PBXGroup;
+			children = (
+				12BA3170F953000EDFD09CD3 /* AppLog.swift */,
+				D0E860A475DD34892EA1228C /* BridgeDispatcher.swift */,
+				924CFE5A7D779EBA6134603F /* CmdLogStore.swift */,
+				8A6C6FA4655D0547B66BA2FC /* ConfigStore.swift */,
+			);
+			path = Bridge;
+			sourceTree = "<group>";
+		};
+		8CC06A4482A13F8814B16DE7 /* Cloud */ = {
+			isa = PBXGroup;
+			children = (
+				FBE9F51F56C5E2B817E5834D /* CloudClient.swift */,
+			);
+			path = Cloud;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+/* Begin PBXNativeTarget section */
+		ACC9652797AB670E77D9DAEA /* BYDCar */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FF064009BFBAE8E986428C4F /* Build configuration list for PBXNativeTarget "BYDCar" */;
+			buildPhases = (
+				C4D5163706E5908DC9E032F3 /* Sources */,
+				C18F88D444D8FE65E18D39E9 /* Frameworks */,
+				4FDAD6DB49035FA75C21467D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BYDCar;
+			productName = BYDCar;
+			productReference = 6F77BFED5B972834CDEDA764 /* BYDCar.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+/* Begin PBXProject section */
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					ACC9652797AB670E77D9DAEA = {
+						CreatedOnToolsVersion = 26.0;
+					};
+				};
+			};
+			buildConfigurationList = A1806D8FE767B99D399E13F3 /* Build configuration list for PBXProject "BYDCar" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = zh-Hans;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				zh-Hans,
+				en,
+				Base,
+			);
+			mainGroup = 4EAE695AD1F489F78EA3E1C6;
+			productRefGroup = 1D5F545FBA1B7116946BB4C6 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				ACC9652797AB670E77D9DAEA /* BYDCar */,
+			);
+		};
+/* End PBXProject section */
+/* Begin PBXResourcesBuildPhase section */
+		4FDAD6DB49035FA75C21467D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B0237D3616875AAE4DBEE4A3 /* Assets.xcassets in Resources */,
+				BBB0438142A1EA4DCC2349CE /* UIAssets in Resources */,
+				EC32B4D63D4230EBC5B4EBD5 /* Resources in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+/* Begin PBXSourcesBuildPhase section */
+		C4D5163706E5908DC9E032F3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8C10EC97AF7E84CD612D3DCA /* BYDCarApp.swift in Sources */,
+				A473086467644DF06103AFB5 /* WebViewController.swift in Sources */,
+				B981F8700522914498274838 /* BLEService.swift in Sources */,
+				6AF506F11EFE80C10498ED7B /* LegacyFrames.swift in Sources */,
+				2BEDA9662513BEDA91D69C9D /* AppLog.swift in Sources */,
+				715F501E661D6151298177BE /* BridgeDispatcher.swift in Sources */,
+				C75BD1BFE4B9641BAC4AA53C /* CmdLogStore.swift in Sources */,
+				1EB0E591BDE739C7A3F1B1C0 /* ConfigStore.swift in Sources */,
+				32E1B992A51925C36C5729C0 /* CloudClient.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+/* Begin XCBuildConfiguration section */
+		8944727564BE032A3A78742E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		11CD355A9DCE9F9B9EB9677C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+		C0D19117B7B3F9A5845212BA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CURRENT_PROJECT_VERSION = 209;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BYDCar/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 3.26.209;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BYD_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "$(BYD_TEAM_ID)";
+				PROVISIONING_PROFILE_SPECIFIER = "$(BYD_PROFILE_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		0E4F17677D796D1FEFE0ADA6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CURRENT_PROJECT_VERSION = 209;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BYDCar/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 3.26.209;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BYD_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "$(BYD_TEAM_ID)";
+				PROVISIONING_PROFILE_SPECIFIER = "$(BYD_PROFILE_NAME)";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+/* Begin XCConfigurationList section */
+		A1806D8FE767B99D399E13F3 /* Build configuration list for PBXProject */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8944727564BE032A3A78742E /* Debug */,
+				11CD355A9DCE9F9B9EB9677C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FF064009BFBAE8E986428C4F /* Build configuration list for PBXNativeTarget "BYDCar" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0D19117B7B3F9A5845212BA /* Debug */,
+				0E4F17677D796D1FEFE0ADA6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}
