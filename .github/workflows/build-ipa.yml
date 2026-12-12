@@ -105,6 +105,10 @@ jobs:
           PROFILE_PLIST="$RUNNER_TEMP/profile.plist"
           KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
 
+          # A throwaway keychain only guards the CI runner, so a missing secret
+          # must not be able to stop the build.
+          KEYCHAIN_PASSWORD="${KEYCHAIN_PASSWORD:-rekado-ci}"
+
           # openssl instead of `base64 --decode`: the BSD base64 shipped with
           # macOS does not accept the GNU long options.
           printf '%s' "$BUILD_CERTIFICATE_BASE64" | openssl base64 -d -A -out "$CERT_PATH"
@@ -122,19 +126,6 @@ jobs:
 
           security cms -D -i "$PROFILE_PATH" > "$PROFILE_PLIST"
 
-          # Which identity did we actually import?
-          IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" \
-            | sed -n 's/.*"\(.*\)"/\1/p' | grep -m1 "Apple Distribution" || true)
-          if [ -z "${IDENTITY:-}" ]; then
-            IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" \
-              | sed -n 's/.*"\(.*\)"/\1/p' | grep -m1 "Apple Development" || true)
-          fi
-          if [ -z "${IDENTITY:-}" ]; then
-            echo "::error::No code signing identity found in the imported .p12"
-            security find-identity -v -p codesigning "$KEYCHAIN_PATH"
-            exit 1
-          fi
-
           TEAM_ID=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$PROFILE_PLIST")
           PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$PROFILE_PLIST")
           PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$PROFILE_PLIST")
@@ -147,7 +138,7 @@ jobs:
 
           # Work out the export method from the profile unless one was requested.
           METHOD="$EXPORT_METHOD"
-          if [ -z "$METHOD" ] || [ "$METHOD" = "auto" ]; then
+          if [ -z "${METHOD:-}" ] || [ "$METHOD" = "auto" ]; then
             if [ "$(/usr/libexec/PlistBuddy -c 'Print :ProvisionsAllDevices' "$PROFILE_PLIST" 2>/dev/null || echo false)" = "true" ]; then
               METHOD="enterprise"
             elif [ "$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:get-task-allow' "$PROFILE_PLIST" 2>/dev/null || echo false)" = "true" ]; then
@@ -155,6 +146,29 @@ jobs:
             else
               METHOD="ad-hoc"
             fi
+          fi
+
+          # Pick the identity that matches the method: development exports are
+          # re-signed with an Apple Development certificate, everything else
+          # with an Apple Distribution one. Picking before the method was known
+          # used to leave Development profiles paired with a Distribution cert.
+          case "$METHOD" in
+            development) WANT="Apple Development"; OTHER="Apple Distribution" ;;
+            *)           WANT="Apple Distribution"; OTHER="Apple Development" ;;
+          esac
+
+          IDENTS=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | sed -n 's/.*"\(.*\)"/\1/p' || true)
+          IDENTITY=$(printf '%s\n' "$IDENTS" | grep -m1 "$WANT" || true)
+          if [ -z "${IDENTITY:-}" ]; then
+            IDENTITY=$(printf '%s\n' "$IDENTS" | grep -m1 "$OTHER" || true)
+            if [ -n "${IDENTITY:-}" ]; then
+              echo "::warning title=Certificate mismatch::This profile needs $WANT, but the .p12 only contains $IDENTITY. Export will most likely fail — add the $WANT certificate to the .p12."
+            fi
+          fi
+          if [ -z "${IDENTITY:-}" ]; then
+            echo "::error::No code signing identity found in the imported .p12"
+            security find-identity -v -p codesigning "$KEYCHAIN_PATH" || true
+            exit 1
           fi
 
           {
@@ -192,12 +206,29 @@ jobs:
         if: steps.assets.outputs.ready == '1'
         run: |
           set -euo pipefail
-          sed -e "s/__TEAM_ID__/$TEAM_ID/g" -e "s/__METHOD__/$RESOLVED_METHOD/g" \
-            scripts/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
+          EXPORT_PLIST="$RUNNER_TEMP/ExportOptions.plist"
+          cp scripts/ExportOptions.plist "$EXPORT_PLIST"
+
+          # PlistBuddy instead of sed: provisioning profile names routinely
+          # contain spaces and "&", which a substitution would mangle.
+          /usr/libexec/PlistBuddy -c "Set :method $RESOLVED_METHOD" "$EXPORT_PLIST"
+          /usr/libexec/PlistBuddy -c "Set :teamID $TEAM_ID" "$EXPORT_PLIST"
+          /usr/libexec/PlistBuddy -c "Set :signingCertificate $CODE_SIGN_IDENTITY" "$EXPORT_PLIST"
+
+          # Manual export needs an explicit bundle-id -> profile mapping,
+          # otherwise xcodebuild stops with "No profiles for ... were found".
+          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles dict" "$EXPORT_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:$BUNDLE_ID string $PROFILE_NAME" "$EXPORT_PLIST"
+
+          # The archive already carries its profile; this keeps the exporter
+          # from insisting on a matching one in the local profile folder.
+          cat "$EXPORT_PLIST"
+
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/Rekado.xcarchive" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportOptionsPlist "$EXPORT_PLIST" \
             -exportPath "$RUNNER_TEMP/export"
+
           ls -la "$RUNNER_TEMP/export"
           cp "$RUNNER_TEMP/export/Rekado.ipa" "$RUNNER_TEMP/Rekado.ipa"
 
