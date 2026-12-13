@@ -6,6 +6,7 @@ import pathlib
 import subprocess
 import tempfile
 import plistlib
+from collections import Counter
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 passed = 0
@@ -32,10 +33,19 @@ def warn(msg):
 pbx = ROOT / "BYDCar.xcodeproj/project.pbxproj"
 if pbx.exists():
     s = pbx.read_text()
-    ids = set(re.findall(r'^\t\t([0-9A-F]{24}) ', s, re.M))
+    id_list = re.findall(r'^\t\t([0-9A-F]{24}) ', s, re.M)
+    ids = set(id_list)
     refs = set(re.findall(r'\b([0-9A-F]{24})\b', s))
+    dup = [i for i in ids if id_list.count(i) > 1]
+    if dup: fail(f"DUPLICATE object definitions: {dup}")
+    else: ok("pbxproj no duplicate object ids")
     if refs - ids: fail(f"undefined object refs: {refs - ids}")
     else: ok("pbxproj object refs all defined")
+    # duplicate object definitions (caused archive-time resource path failures)
+    defs = re.findall(r'^\t\t([0-9A-F]{24}) ', s, re.M)
+    dups = [k for k, v in Counter(defs).items() if v > 1]
+    if dups: fail(f"duplicate object definitions: {dups}")
+    else: ok("pbxproj no duplicate object definitions")
     if s.count('{') != s.count('}'): fail("unbalanced braces")
     else: ok("pbxproj braces balanced")
     depth = 0; bad = False
