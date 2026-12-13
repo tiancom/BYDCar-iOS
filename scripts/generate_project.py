@@ -143,12 +143,17 @@ add('\t\t\t);')
 add('\t\t\tname = Products;')
 add('\t\t\tsourceTree = "<group>";')
 add('\t\t};')
-# BYDCar group
+# BYDCar group: define exactly ONCE.
+# The children are the immediate source subdirectories plus the resource refs.
+# Do NOT include `roots` here (that self-references this same group id), and
+# do NOT let emit_group() re-emit "BYDCar" below (that caused a duplicate
+# object definition which made UIAssets/Resources resolve from the project
+# root instead of BYDCar/, breaking `xcodebuild archive`).
 add(f'\t\t{oid("group/BYDCar")} /* BYDCar */ = {{')
 add('\t\t\tisa = PBXGroup;')
 add('\t\t\tchildren = (')
-for r in roots:
-    add(f'\t\t\t\t{oid("group/" + r)} /* {r} */,')
+for child in sorted(children_of.get("BYDCar", [])):
+    add(f'\t\t\t\t{oid("group/" + child)} /* {child.rsplit("/", 1)[-1]} */,')
 add(f'\t\t\t\t{assets_ref} /* Assets.xcassets */,')
 add(f'\t\t\t\t{ui_ref} /* UIAssets */,')
 add(f'\t\t\t\t{res_ref} /* Resources */,')
@@ -158,6 +163,8 @@ add('\t\t\tpath = BYDCar;')
 add('\t\t\tsourceTree = "<group>";')
 add('\t\t};')
 for d in sorted(dirs):
+    if d == "BYDCar":
+        continue
     emit_group(d)
 add('/* End PBXGroup section */')
 
@@ -255,6 +262,9 @@ common = [
     'CODE_SIGN_STYLE = Manual;',
     'DEVELOPMENT_TEAM = "$(BYD_TEAM_ID)";',
     'PROVISIONING_PROFILE_SPECIFIER = "$(BYD_PROFILE_NAME)";',
+    # iOS apps must not use Hardened Runtime; with ad-hoc/development signing
+    # codesign -o runtime fails on bundle resources ("code object is not signed at all").
+    'ENABLE_HARDENED_RUNTIME = NO;',
 ]
 proj_debug = oid("cfg/project/debug")
 proj_release = oid("cfg/project/release")
