@@ -78,6 +78,14 @@ final class BridgeDispatcher {
         case "openUrl":
             if let u = URL(string: arg(a, 0)) { UIApplication.shared.open(u, options: [:], completionHandler: nil) }
             return ""
+        case "openMap", "openMapApp":
+            // 用系统地图打开（原版 Android 走 Intent，iOS 对应 Apple Maps）
+            if let u = URL(string: arg(a, 0)), !arg(a, 0).isEmpty {
+                UIApplication.shared.open(u, options: [:], completionHandler: nil)
+            } else {
+                return fail("没有可导航的坐标")
+            }
+            return ""
 
         // ---- 配置 ----
         case "config": return configJSON()
@@ -128,6 +136,8 @@ final class BridgeDispatcher {
         case "energy": return ""
         case "gps": return ""
         case "chargeNotif": return ""   // iOS notifications handled locally
+        case "setChargeNotif": cfg.set("charge_notif", arg(a, 0)); return ok()
+        case "setBatteryIgnored": cfg.set("battery_ignored", arg(a, 0)); return ok()
         case "setChargePause": cfg.set("charge_pause", arg(a, 0)); return ok()
         case "chargePause": return cfg.get("charge_pause", "0")
         case "chargeBookingGet": return cfg.get("charge_booking_json", "{}")
