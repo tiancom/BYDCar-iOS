@@ -18,9 +18,10 @@ concurrency:
 env:
   PROJECT: BYDCar.xcodeproj
   SCHEME: BYDCar
-  # 全新 bundle id：设备上从未出现过，不会撞到残留的安装占位。
-  # 若将来又要换，改这一行即可（其余地方全部引用它，无需改动）。
-  BUNDLE_ID: com.qinl.car.pub.ios14
+  # 与设备上两个已验证可安装的包（Rekado / CarControl）保持完全一致。
+  # ad-hoc 描述文件绑定的 App ID 就是这个值，bundle id 必须严格匹配，
+  # 否则 iOS 安装校验会直接拒绝（"无法安装，请稍后再试"）。
+  BUNDLE_ID: com.nkV.XKgK
   TEAM_ID: UMGBYY432X
   MIN_IOS: "14.0"
   REL_TAG: byd-latest
@@ -282,7 +283,7 @@ jobs:
           tag_name: byd-latest
           name: BYD 控车（最新构建）
           body: |
-            BYD 控车 iOS 3.26.209 · 部署目标 iOS 14.0 · bundle id `com.qinl.car.pub.ios14`
+            BYD 控车 iOS 3.26.209 · 部署目标 iOS 14.0 · bundle id `$BUNDLE_ID`
 
             **安装**
             下载 `BYDCar.ipa` → 用 LcSign 签名安装。
