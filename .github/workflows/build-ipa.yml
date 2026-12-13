@@ -46,11 +46,15 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import re, pathlib
+          from collections import Counter
           s = pathlib.Path('BYDCar.xcodeproj/project.pbxproj').read_text()
-          ids = set(re.findall(r'^\t\t([0-9A-F]{24}) ', s, re.M))
+          defs = re.findall(r'^\t\t([0-9A-F]{24}) ', s, re.M)
+          ids = set(defs)
           refs = set(re.findall(r'\b([0-9A-F]{24})\b', s))
           missing = refs - ids
           assert not missing, f'undefined refs: {missing}'
+          dups = [k for k, v in Counter(defs).items() if v > 1]
+          assert not dups, f'duplicate object definitions: {dups}'
           assert s.count('{') == s.count('}'), 'unbalanced braces'
           print('project.pbxproj OK,', len(ids), 'objects')
           PY
@@ -186,6 +190,7 @@ jobs:
             -exportOptionsPlist "$EXPORT_PLIST" \
             -exportPath "$RUNNER_TEMP/export" | tee "$RUNNER_TEMP/export.log"
           ls -la "$RUNNER_TEMP/export"
+          cp "$RUNNER_TEMP/export/BYDCar.ipa" "$RUNNER_TEMP/BYDCar.ipa"
           cp "$RUNNER_TEMP/export/BYDCar.ipa" "$RUNNER_TEMP/Rekado.ipa"
           echo "** EXPORT SUCCEEDED **"
 
@@ -235,6 +240,7 @@ jobs:
         with:
           name: byd-car-ipa
           path: |
+            ${{ runner.temp }}/BYDCar.ipa
             ${{ runner.temp }}/Rekado.ipa
             ${{ runner.temp }}/manifest.plist
             ${{ runner.temp }}/install.html
@@ -255,6 +261,7 @@ jobs:
             **IPA 直链（电脑下载）**
             ${{ steps.ota.outputs.ipa_url }}
           files: |
+            ${{ runner.temp }}/BYDCar.ipa
             ${{ runner.temp }}/Rekado.ipa
             ${{ runner.temp }}/manifest.plist
             ${{ runner.temp }}/install.html
