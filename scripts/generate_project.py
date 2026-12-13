@@ -61,6 +61,18 @@ build_files.append(f'\t\t{assets_build} /* Assets.xcassets in Resources */ = {{i
 file_refs.append(f'\t\t{plist_ref} /* Info.plist */ = {{isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; }};')
 file_refs.append(f'\t\t{app_ref} /* BYDCar.app */ = {{isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BYDCar.app; sourceTree = BUILT_PRODUCTS_DIR; }};')
 
+# bridge-shim.js MUST be shipped inside the app bundle. It is injected into the
+# WKWebView at document start and provides window.AndroidBridge; without it every
+# native call from the UI silently returns null (app looks fine, does nothing).
+# File references are flattened by Copy Bundle Resources, so it lands at
+# BYDCar.app/bridge-shim.js — which is exactly what WebViewController.loadShim()
+# falls back to.
+shim_ref = oid("ref/Bridge/bridge-shim.js")
+shim_build = oid("build/Bridge/bridge-shim.js")
+file_refs.append(f'\t\t{shim_ref} /* bridge-shim.js */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = bridge-shim.js; sourceTree = "<group>"; }};')
+build_files.append(f'\t\t{shim_build} /* bridge-shim.js in Resources */ = {{isa = PBXBuildFile; fileRef = {shim_ref} /* bridge-shim.js */; }};')
+extra_group_children = {"BYDCar/Bridge": [f'{shim_ref} /* bridge-shim.js */,']}
+
 # ---- Group tree from directories of swift files ----
 dirs = set()
 for path in swift_files:
@@ -89,6 +101,8 @@ def emit_group(d: str):
     for path in swift_files:
         if os.path.dirname(path) == d:
             add(f'\t\t\t\t{ref_ids[path]} /* {os.path.basename(path)} */,')
+    for line in extra_group_children.get(d, []):
+        add(f'\t\t\t\t{line}')
     add('\t\t\t);')
     add(f'\t\t\tpath = {leaf};')
     add('\t\t\tsourceTree = "<group>";')
@@ -234,6 +248,7 @@ add('\t\t\tfiles = (')
 add(f'\t\t\t\t{assets_build} /* Assets.xcassets in Resources */,')
 add(f'\t\t\t\t{ui_build} /* UIAssets in Resources */,')
 add(f'\t\t\t\t{res_build} /* Resources in Resources */,')
+add(f'\t\t\t\t{shim_build} /* bridge-shim.js in Resources */,')
 add('\t\t\t);')
 add('\t\t\trunOnlyForDeploymentPostprocessing = 0;')
 add('\t\t};')
