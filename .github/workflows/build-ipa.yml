@@ -212,8 +212,16 @@ jobs:
           # makes codesign treat the whole tree as containing nested code and
           # fail with "code object is not signed at all ... Assets.car".
           # Strip every such anomaly before signing.
-          find "$APP" -depth -type d \( -name Payload -o -name __MACOSX -o -name '*.app' -o -name '*.framework' \) -prune -exec rm -rf {} + 2>/dev/null || true
-          find "$APP" -type f \( -name '._*' -o -name '.DS_Store' -o -iname 'Icon*.png' -o -iname 'AppIcon*.png' \) -delete 2>/dev/null || true
+          # CRITICAL: never let a pattern match $APP itself. Its basename is
+          # "BYDCar.app", so a bare -name '*.app' deletes the whole bundle.
+          # Use -mindepth 1 to exclude the starting point, and .appex (not .app)
+          # for nested extensions. Print what is removed for traceability.
+          find "$APP" -mindepth 1 -depth -type d \( -name Payload -o -name __MACOSX -o -name '*.framework' -o -name '*.appex' \) -print0 2>/dev/null | while IFS= read -r -d '' d; do
+            echo "removing nested dir: ${d#$APP/}"
+            rm -rf "$d"
+          done
+          find "$APP" -mindepth 1 -type f \( -name '._*' -o -name '.DS_Store' -o -iname 'Icon*.png' -o -iname 'AppIcon*.png' \) -print -delete 2>/dev/null || true
+          [ -d "$APP" ] || { echo "::error::app bundle disappeared during cleanup"; exit 1; }
 
           echo "=== cleaned app bundle structure ==="
           find "$APP" -print | sed "s|$APP/||" | sort
