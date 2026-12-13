@@ -180,6 +180,9 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf "$RUNNER_TEMP/DerivedData"
+          # No simulator products allowed: a stray Release-iphonesimulator app
+          # is already ad-hoc signed by Xcode and would poison the codesign step.
+          rm -rf "$RUNNER_TEMP/DerivedData/Build/Products/Release-iphonesimulator"
           xcodebuild build \
             -project "$PROJECT" -scheme "$SCHEME" \
             -configuration Release \
@@ -191,8 +194,11 @@ jobs:
             BYD_BUNDLE_ID="$BUNDLE_ID" \
             BYD_TEAM_ID="$TEAM_ID" \
             BYD_PROFILE_NAME="$PROFILE_NAME" | tee "$RUNNER_TEMP/build.log"
-          APP=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -type d -name 'BYDCar.app' | head -1)
-          [ -n "$APP" ] || { echo "::error::BYDCar.app not found after build"; exit 1; }
+          APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/BYDCar.app"
+          if [ ! -d "$APP" ]; then
+            APP=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -maxdepth 2 -type d -name 'BYDCar.app' -path '*Release-iphoneos*' | head -1)
+          fi
+          [ -n "$APP" ] && [ -d "$APP" ] || { echo "::error::BYDCar.app (device build) not found after build"; exit 1; }
           echo "APP_PATH=$APP" >> "$GITHUB_ENV"
 
           # ---- icons: every PNG declared by Info.plist MUST stay in the bundle ----
@@ -259,16 +265,53 @@ jobs:
           echo "=== app bundle structure ==="
           find "$APP" -print | sed "s|$APP/||" | sort
 
-          # Sign the bundle. No nested frameworks in this app, so --deep is not
-          # needed; plain signing seals every resource (icons, Assets.car,
-          # UIAssets, Resources) into CodeResources just like the reference app.
-          codesign --force --sign "$CODE_SIGN_IDENTITY" \
-            --entitlements "$RUNNER_TEMP/entitlements.plist" \
-            --identifier "$BUNDLE_ID" \
-            "$APP"
+          # ---- 1) Normalise every icon into a plain regular file ----
+          # A symlink / hardlink / sparse placeholder inside the bundle makes
+          # codesign treat the entry as nested code and abort with
+          #   "BYDCar.app: code object is not signed at all
+          #    In subcomponent: .../AppIcon60x60@2x.png"
+          # Copy the target bytes in place so the resource is a normal file.
+          for f in "$APP"/AppIcon*.png; do
+            [ -e "$f" ] || continue
+            if [ -L "$f" ] || [ ! -f "$f" ]; then
+              tmp="$f.norm"
+              if cp -L "$f" "$tmp" 2>/dev/null; then rm -f "$f"; mv "$tmp" "$f"; echo "normalised $(basename "$f")"
+              else rm -f "$f" "$tmp"; echo "::warning::dropped unusable $(basename "$f")"; fi
+            fi
+          done
+
+          # ---- 2) Drop any pre-existing seal before signing ----
+          # Re-signing on top of a stale ad-hoc signature produces the same
+          # "not signed at all" error, so remove it first.
+          codesign --remove-signature "$APP" 2>/dev/null || true
+          rm -rf "$APP/_CodeSignature"
+          xattr -cr "$APP" 2>/dev/null || true
+
+          # Sign the bundle. No nested frameworks in this app; --deep keeps
+          # codesign from tripping over any nested object it may find.
+          sign_app () {
+            codesign --force --deep --sign "$CODE_SIGN_IDENTITY" \
+              --entitlements "$RUNNER_TEMP/entitlements.plist" \
+              --identifier "$BUNDLE_ID" \
+              --timestamp=none \
+              "$APP"
+          }
+
+          if ! sign_app; then
+            echo "::warning::codesign failed on first attempt — resetting seal and retrying"
+            rm -rf "$APP/_CodeSignature"
+            codesign --force --deep --sign - "$APP" 2>/dev/null || true
+            rm -rf "$APP/_CodeSignature"
+            if ! sign_app; then
+              echo "::error::codesign failed after retry"
+              codesign -dvvv "$APP" 2>&1 | head -30 || true
+              ls -la@ "$APP" | head -30 || true
+              exit 1
+            fi
+          fi
 
           echo "--- signature verify ---"
-          codesign --verify --verbose=2 "$APP" || { echo "::error::signature verification failed"; exit 1; }
+          codesign --verify --deep --strict --verbose=2 "$APP" || { echo "::error::signature verification failed"; exit 1; }
           codesign -dvv "$APP" 2>&1 | grep -E 'Identifier|TeamIdentifier|Signature' || true
 
           echo "--- CodeResources file coverage ---"
