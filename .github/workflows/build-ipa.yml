@@ -99,6 +99,26 @@ jobs:
           rm -f "$APP/embedded.mobileprovision"
           xattr -cr "$APP" 2>/dev/null || true
 
+          # actool 生成的 AppIcon*.png 是符号链接。codesign 会把符号链接当成
+          # 嵌套代码对象去校验，报 "code object is not signed at all /
+          # In subcomponent: ...AppIcon60x60@2x.png"。
+          # 必须先把所有链接替换成真实文件，否则签名必然失败。
+          while IFS= read -r -d '' L; do
+            T="$L.norm"
+            if cp -L "$L" "$T" 2>/dev/null; then
+              rm -f "$L"
+              mv "$T" "$L"
+              echo "normalised symlink: ${L#$APP/}"
+            else
+              rm -f "$L" "$T"
+              echo "::warning::dropped broken symlink ${L#$APP/}"
+            fi
+          done < <(find "$APP" -type l -print0)
+
+          LINKS=$(find "$APP" -type l | wc -l | tr -d ' ')
+          echo "remaining symlinks: $LINKS"
+          [ "$LINKS" = "0" ] || { echo "::error::symlinks remain in bundle - codesign would fail"; exit 1; }
+
           SRC="BYDCar/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
           HIT=0
           if [ -f "$APP/Assets.car" ]; then
@@ -157,8 +177,7 @@ jobs:
           rm -rf "$APP/_CodeSignature"
           rm -f "$APP/embedded.mobileprovision"
 
-          # 不用 --deep：本项目没有嵌套 framework，--deep 反而容易把资源当嵌套代码。
-          codesign --force --sign - \
+          codesign --force --deep --sign - \
             --entitlements "$RUNNER_TEMP/ent.plist" \
             --identifier "$BUNDLE_ID" \
             --timestamp=none \
