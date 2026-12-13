@@ -1,8 +1,6 @@
 name: Build BYD 控车 IPA
 
 on:
-  push:
-    branches: [main, master]
   workflow_dispatch:
     inputs:
       export_method:
@@ -130,15 +128,27 @@ jobs:
             echo "::warning::Wildcard App ID; falling back to $BUNDLE_ID"
           fi
 
-          # Resolve export method + code signing identity from the profile type.
+          # Resolve export method from the profile type.
           INPUT_METHOD="${{ github.event.inputs.export_method || 'auto' }}"
           if [ "$INPUT_METHOD" = "auto" ]; then
-            if [ "$PROVISIONS_ALL" = "true" ]; then METHOD="enterprise"; IDENTITY="Apple Distribution"
-            elif [ "$GET_TASK_ALLOW" = "true" ]; then METHOD="development"; IDENTITY="Apple Development"
-            else METHOD="ad-hoc"; IDENTITY="Apple Distribution"; fi
+            if [ "$PROVISIONS_ALL" = "true" ]; then METHOD="enterprise"
+            elif [ "$GET_TASK_ALLOW" = "true" ]; then METHOD="development"
+            else METHOD="ad-hoc"; fi
           else
             METHOD="$INPUT_METHOD"
-            if [ "$METHOD" = "development" ]; then IDENTITY="Apple Development"; else IDENTITY="Apple Distribution"; fi
+          fi
+
+          # Read the REAL certificate identity from the keychain instead of
+          # guessing from the profile type. This must match the imported p12
+          # exactly, otherwise codesign fails with "code object is not signed".
+          IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" \
+            | sed -n 's/.*"\(.*\)"/\1/p' | grep -m1 "Apple Distribution" || true)
+          if [ -z "$IDENTITY" ]; then
+            IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" \
+              | sed -n 's/.*"\(.*\)"/\1/p' | grep -m1 "Apple Development" || true)
+          fi
+          if [ -z "$IDENTITY" ]; then
+            echo "::error::No usable code-signing identity found in the imported p12."
           fi
 
           echo "TEAM_ID=$TEAM_ID" >> "$GITHUB_ENV"
@@ -182,8 +192,16 @@ jobs:
           cp scripts/ExportOptions.plist "$EXPORT_PLIST"
           /usr/libexec/PlistBuddy -c "Set :method $RESOLVED_METHOD" "$EXPORT_PLIST"
           /usr/libexec/PlistBuddy -c "Set :teamID $TEAM_ID" "$EXPORT_PLIST"
-          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles dict" "$EXPORT_PLIST" || true
-          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:$BUNDLE_ID string $PROFILE_NAME" "$EXPORT_PLIST" || true
+          # Match the export signing certificate to the identity actually used
+          # to archive (this key was missing before and caused codesign failure).
+          case "$CODE_SIGN_IDENTITY" in
+            *Development*) SIGN_SHORT="Apple Development" ;;
+            *) SIGN_SHORT="Apple Distribution" ;;
+          esac
+          /usr/libexec/PlistBuddy -c "Set :signingCertificate $SIGN_SHORT" "$EXPORT_PLIST"
+          /usr/libexec/PlistBuddy -c "Delete :provisioningProfiles" "$EXPORT_PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles dict" "$EXPORT_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:$BUNDLE_ID string $PROFILE_NAME" "$EXPORT_PLIST"
           cat "$EXPORT_PLIST"
           mkdir -p "$RUNNER_TEMP/export"
           xcodebuild -exportArchive \
