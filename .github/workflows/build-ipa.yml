@@ -165,52 +165,87 @@ jobs:
           echo "Team     : $TEAM_ID"
           echo "----------------------------------------"
 
-      - name: Archive
+      # Build fully unsigned, then sign by hand. This bypasses Xcode's
+      # archive/export codesign stage which, on newer SDKs, emits an
+      # "Icon@2x.png" subcomponent that it fails to sign
+      # ("code object is not signed at all").
+      - name: Build unsigned app
         if: steps.signcheck.outputs.signing == '1'
         run: |
           set -euo pipefail
-          xcodebuild archive \
+          rm -rf "$RUNNER_TEMP/DerivedData"
+          xcodebuild build \
             -project "$PROJECT" -scheme "$SCHEME" \
             -configuration Release \
             -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/BYDCar.xcarchive" \
-            CODE_SIGN_STYLE=Manual \
-            DEVELOPMENT_TEAM="$TEAM_ID" \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            VALIDATE_PRODUCT=NO \
             PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
-            CODE_SIGN_IDENTITY="$CODE_SIGN_IDENTITY" \
-            ENABLE_HARDENED_RUNTIME=NO \
             BYD_BUNDLE_ID="$BUNDLE_ID" \
             BYD_TEAM_ID="$TEAM_ID" \
-            BYD_PROFILE_NAME="$PROFILE_NAME" | tee "$RUNNER_TEMP/archive.log"
+            BYD_PROFILE_NAME="$PROFILE_NAME" | tee "$RUNNER_TEMP/build.log"
+          APP=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -type d -name 'BYDCar.app' | head -1)
+          [ -n "$APP" ] || { echo "::error::BYDCar.app not found after build"; exit 1; }
+          echo "APP_PATH=$APP" >> "$GITHUB_ENV"
+          echo "Built unsigned app at $APP"
 
-      - name: Export IPA
+      - name: Sign app and package IPA
         if: steps.signcheck.outputs.signing == '1'
         run: |
           set -euo pipefail
-          EXPORT_PLIST="$RUNNER_TEMP/ExportOptions.plist"
-          cp scripts/ExportOptions.plist "$EXPORT_PLIST"
-          /usr/libexec/PlistBuddy -c "Set :method $RESOLVED_METHOD" "$EXPORT_PLIST"
-          /usr/libexec/PlistBuddy -c "Set :teamID $TEAM_ID" "$EXPORT_PLIST"
-          # Match the export signing certificate to the identity actually used
-          # to archive (this key was missing before and caused codesign failure).
-          case "$CODE_SIGN_IDENTITY" in
-            *Development*) SIGN_SHORT="Apple Development" ;;
-            *) SIGN_SHORT="Apple Distribution" ;;
-          esac
-          /usr/libexec/PlistBuddy -c "Set :signingCertificate $SIGN_SHORT" "$EXPORT_PLIST"
-          /usr/libexec/PlistBuddy -c "Delete :provisioningProfiles" "$EXPORT_PLIST" 2>/dev/null || true
-          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles dict" "$EXPORT_PLIST"
-          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:$BUNDLE_ID string $PROFILE_NAME" "$EXPORT_PLIST"
-          cat "$EXPORT_PLIST"
-          mkdir -p "$RUNNER_TEMP/export"
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/BYDCar.xcarchive" \
-            -exportOptionsPlist "$EXPORT_PLIST" \
-            -exportPath "$RUNNER_TEMP/export" | tee "$RUNNER_TEMP/export.log"
-          ls -la "$RUNNER_TEMP/export"
-          cp "$RUNNER_TEMP/export/BYDCar.ipa" "$RUNNER_TEMP/BYDCar.ipa"
-          cp "$RUNNER_TEMP/export/BYDCar.ipa" "$RUNNER_TEMP/Rekado.ipa"
+          APP="$APP_PATH"
+
+          echo "=== contents of app bundle before signing ==="
+          find "$APP" -maxdepth 2 \( -type f -o -type l \) | sed "s|$APP/||" | sort | head -60
+
+          # Install the provisioning profile into the bundle.
+          cp "$RUNNER_TEMP/profile.mobileprovision" "$APP/embedded.mobileprovision"
+
+          # Derive entitlements straight from the profile so permissions match.
+          /usr/libexec/PlistBuddy -x -c 'Print :Entitlements' "$RUNNER_TEMP/profile.plist" > "$RUNNER_TEMP/entitlements.plist"
+
+          # actool emits legacy standalone icons (Icon*.png, AppIcon*.png) next to
+          # Assets.car. Xcode's codesign misclassifies these plain PNGs as nested
+          # code objects and refuses to sign them ("code object is not signed at
+          # all in subcomponent Icon@2x.png"). They are redundant — the real icon
+          # lives in Assets.car — so remove any such loose icon files.
+          find "$APP" -maxdepth 1 -type f \( -iname 'Icon*.png' -o -iname 'AppIcon*.png' \) -print -delete
+
+          # Sign genuine nested code inside Frameworks/PlugIns/Watch, WITHOUT
+          # entitlements (those belong to the app only). Our app is pure Swift
+          # with no embedded frameworks, so this is normally empty — kept for
+          # safety. The main executable is signed by the bundle step below and
+          # is deliberately excluded here.
+          for dir in Frameworks PlugIns Watch; do
+            if [ -d "$APP/$dir" ]; then
+              find "$APP/$dir" -type f -print0 | while IFS= read -r -d '' f; do
+                if file "$f" | grep -q 'Mach-O'; then
+                  echo "signing nested binary: ${f#$APP/}"
+                  codesign --force --sign "$CODE_SIGN_IDENTITY" "$f"
+                fi
+              done
+            fi
+          done
+
+          # Finally sign the app bundle itself with entitlements matching the profile.
+          codesign --force --sign "$CODE_SIGN_IDENTITY" \
+            --entitlements "$RUNNER_TEMP/entitlements.plist" \
+            --identifier "$BUNDLE_ID" \
+            "$APP"
+
+          echo "--- verifying signature ---"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          echo "--- signing details ---"
+          codesign -dvv "$APP" 2>&1 | grep -E 'Identifier|TeamIdentifier|Signature|Entitlements' || true
+
+          # Package into a standard IPA (Payload/BYDCar.app + [Content_Types]).
+          rm -rf "$RUNNER_TEMP/Payload"
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/Payload/"
+          (cd "$RUNNER_TEMP" && ditto -c -k --sequesterRsrc --keepParent Payload BYDCar.ipa)
+          cp "$RUNNER_TEMP/BYDCar.ipa" "$RUNNER_TEMP/Rekado.ipa"
           echo "** EXPORT SUCCEEDED **"
 
       - name: Build OTA manifest and install page
