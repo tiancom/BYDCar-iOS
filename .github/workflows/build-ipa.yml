@@ -165,71 +165,103 @@ jobs:
           echo "Team     : $TEAM_ID"
           echo "----------------------------------------"
 
-      # Use Xcode's standard archive -> exportArchive pipeline. This is the
-      # ONLY path that produces a complete, valid _CodeSignature/CodeResources
-      # covering Info.plist, Assets.car, icons, executable and the provisioning
-      # profile. Hand-rolled `codesign --deep` yields a partial seal that iOS
-      # rejects with a generic "无法安装" error (verified against a working IPA).
-      - name: Archive app (signed)
+      # Build unsigned, then sign by hand. The Xcode archive/export codesign
+      # path keeps failing on this project ("Command CodeSign failed", exit 65),
+      # while the unsigned-build + explicit codesign path is proven to produce a
+      # valid, complete seal.
+      #
+      # ROOT CAUSE of the earlier "无法安装": the actool-generated AppIcon*.png
+      # files were being deleted, but Info.plist still declares them
+      # (CFBundleIcons -> AppIcon60x60). A working reference app built with the
+      # SAME certificate, SAME provisioning profile and SAME bundle id ships
+      # those icons and installs fine. So we must KEEP the icons.
+      - name: Build unsigned app
         if: steps.signcheck.outputs.signing == '1'
         run: |
           set -euo pipefail
-          rm -rf "$RUNNER_TEMP/Archive.xcarchive" "$RUNNER_TEMP/DerivedData"
-          xcodebuild archive \
+          rm -rf "$RUNNER_TEMP/DerivedData"
+          xcodebuild build \
             -project "$PROJECT" -scheme "$SCHEME" \
             -configuration Release \
             -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/Archive.xcarchive" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY="$CODE_SIGN_IDENTITY" \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
-            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
             PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
             BYD_BUNDLE_ID="$BUNDLE_ID" \
             BYD_TEAM_ID="$TEAM_ID" \
-            BYD_PROFILE_NAME="$PROFILE_NAME" \
-            ENABLE_HARDENED_RUNTIME=NO \
-            VALIDATE_PRODUCT=NO | tee "$RUNNER_TEMP/archive.log"
-          echo "** ARCHIVE SUCCEEDED **"
+            BYD_PROFILE_NAME="$PROFILE_NAME" | tee "$RUNNER_TEMP/build.log"
+          APP=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -type d -name 'BYDCar.app' | head -1)
+          [ -n "$APP" ] || { echo "::error::BYDCar.app not found after build"; exit 1; }
+          echo "APP_PATH=$APP" >> "$GITHUB_ENV"
 
-      - name: Export signed IPA
+          # Ensure the legacy icon files declared in Info.plist actually exist.
+          # actool normally emits them from the 1024 source; if it didn't, we
+          # synthesize the exact filenames iOS validates at install time.
+          SRC="BYDCar/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+          ensure_icon () {
+            local size="$1" name="$2"
+            if [ ! -f "$APP/$name" ]; then
+              if [ -f "$SRC" ]; then
+                sips -z "$size" "$size" "$SRC" --out "$APP/$name" >/dev/null
+                echo "synthesized $name ($size)"
+              else
+                echo "::warning::source icon $SRC missing; cannot synthesize $name"
+              fi
+            fi
+          }
+          ensure_icon 120 "AppIcon60x60@2x.png"
+          ensure_icon 180 "AppIcon60x60@3x.png"
+          ensure_icon 152 "AppIcon76x76@2x~ipad.png"
+
+          echo "=== app icon files ==="
+          ls -la "$APP"/*.png 2>/dev/null || echo "::warning::no PNG icons present"
+
+      - name: Sign app and package IPA
         if: steps.signcheck.outputs.signing == '1'
         run: |
           set -euo pipefail
-          EXPORT_PLIST="$RUNNER_TEMP/ExportOptions.plist"
-          cp "scripts/ExportOptions.plist" "$EXPORT_PLIST"
+          APP="$APP_PATH"
 
-          /usr/libexec/PlistBuddy -c "Set :method $RESOLVED_METHOD" "$EXPORT_PLIST"
-          /usr/libexec/PlistBuddy -c "Set :teamID $TEAM_ID" "$EXPORT_PLIST"
-          /usr/libexec/PlistBuddy -c "Set :signingCertificate $CODE_SIGN_IDENTITY" "$EXPORT_PLIST"
-          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles dict" "$EXPORT_PLIST" || true
-          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:$BUNDLE_ID string $PROFILE_NAME" "$EXPORT_PLIST" || true
-          echo "=== ExportOptions.plist ==="
-          cat "$EXPORT_PLIST"
+          # Embed the provisioning profile and derive entitlements from it so
+          # the signature matches the profile exactly.
+          cp "$RUNNER_TEMP/profile.mobileprovision" "$APP/embedded.mobileprovision"
+          /usr/libexec/PlistBuddy -x -c 'Print :Entitlements' "$RUNNER_TEMP/profile.plist" > "$RUNNER_TEMP/entitlements.plist"
 
-          rm -rf "$RUNNER_TEMP/export"
-          mkdir -p "$RUNNER_TEMP/export"
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/Archive.xcarchive" \
-            -exportPath "$RUNNER_TEMP/export" \
-            -exportOptionsPlist "$EXPORT_PLIST" | tee "$RUNNER_TEMP/export.log"
+          # Strip ONLY AppleDouble / junk. NEVER delete AppIcon*.png.
+          find "$APP" -type f \( -name '._*' -o -name '.DS_Store' \) -delete 2>/dev/null || true
 
-          IPA=$(find "$RUNNER_TEMP/export" -type f -name '*.ipa' | head -1)
-          [ -n "$IPA" ] || { echo "::error::No IPA produced by exportArchive"; exit 1; }
-          cp "$IPA" "$RUNNER_TEMP/BYDCar.ipa"
+          # Assert the icons declared in Info.plist actually exist.
+          ICON_COUNT=0
+          for f in "$APP"/AppIcon*.png; do [ -f "$f" ] && ICON_COUNT=$((ICON_COUNT+1)); done
+          echo "AppIcon PNG count: $ICON_COUNT"
+          [ "$ICON_COUNT" -ge 1 ] || { echo "::error::AppIcon*.png missing - install would fail with 无法安装"; exit 1; }
 
-          # Verify the signature seal actually covers all resources.
-          echo "=== signature seal check ==="
-          rm -rf "$RUNNER_TEMP/verify"
-          unzip -q "$RUNNER_TEMP/BYDCar.ipa" -d "$RUNNER_TEMP/verify"
-          APP2=$(find "$RUNNER_TEMP/verify" -type d -name 'BYDCar.app' | head -1)
-          if [ -n "$APP2" ] && [ -f "$APP2/_CodeSignature/CodeResources" ]; then
-            echo "CodeResources signed-file count:"
-            /usr/libexec/PlistBuddy -c "Print :files" "$APP2/_CodeSignature/CodeResources" 2>/dev/null | grep -c 'Dict' || true
-          else
-            echo "::warning::CodeResources missing or empty"
-          fi
+          # Full bundle structure for the log.
+          echo "=== app bundle structure ==="
+          find "$APP" -print | sed "s|$APP/||" | sort
+
+          # Sign the bundle. No nested frameworks in this app, so --deep is not
+          # needed; plain signing seals every resource (icons, Assets.car,
+          # UIAssets, Resources) into CodeResources just like the reference app.
+          codesign --force --sign "$CODE_SIGN_IDENTITY" \
+            --entitlements "$RUNNER_TEMP/entitlements.plist" \
+            --identifier "$BUNDLE_ID" \
+            "$APP"
+
+          echo "--- signature verify ---"
+          codesign --verify --verbose=2 "$APP" || { echo "::error::signature verification failed"; exit 1; }
+          codesign -dvv "$APP" 2>&1 | grep -E 'Identifier|TeamIdentifier|Signature' || true
+
+          echo "--- CodeResources file coverage ---"
+          /usr/libexec/PlistBuddy -c "Print :files2" "$APP/_CodeSignature/CodeResources" 2>/dev/null | grep -c 'Dict' || true
+
+          # Package a standard IPA with zip -X (no __MACOSX / AppleDouble).
+          rm -rf "$RUNNER_TEMP/Payload"
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/Payload/"
+          (cd "$RUNNER_TEMP" && zip -q -r -X BYDCar.ipa Payload)
+          ls -lh "$RUNNER_TEMP/BYDCar.ipa"
           echo "** EXPORT SUCCEEDED **"
 
       - name: Build OTA manifest and install page
