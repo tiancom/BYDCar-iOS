@@ -101,7 +101,7 @@ jobs:
           PROFILE_PATH="$RUNNER_TEMP/profile.mobileprovision"
           PROFILE_PLIST="$RUNNER_TEMP/profile.plist"
           KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
-          KC_PASS="${KEYCHAIN_PASSWORD:-Rekado2026}"
+          KC_PASS="${KEYCHAIN_PASSWORD:-BYDCar2026}"
 
           printf '%s' "$BUILD_CERTIFICATE_BASE64" | tr -d ' \t\r\n' | openssl base64 -d -A -out "$CERT_PATH"
           printf '%s' "$PROVISIONING_PROFILE_BASE64" | tr -d ' \t\r\n' | openssl base64 -d -A -out "$PROFILE_PATH"
@@ -245,7 +245,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/Payload"
           cp -R "$APP" "$RUNNER_TEMP/Payload/"
           (cd "$RUNNER_TEMP" && ditto -c -k --sequesterRsrc --keepParent Payload BYDCar.ipa)
-          cp "$RUNNER_TEMP/BYDCar.ipa" "$RUNNER_TEMP/Rekado.ipa"
           echo "** EXPORT SUCCEEDED **"
 
       - name: Build OTA manifest and install page
@@ -295,7 +294,6 @@ jobs:
           name: byd-car-ipa
           path: |
             ${{ runner.temp }}/BYDCar.ipa
-            ${{ runner.temp }}/Rekado.ipa
             ${{ runner.temp }}/manifest.plist
             ${{ runner.temp }}/install.html
 
@@ -316,7 +314,6 @@ jobs:
             ${{ steps.ota.outputs.ipa_url }}
           files: |
             ${{ runner.temp }}/BYDCar.ipa
-            ${{ runner.temp }}/Rekado.ipa
             ${{ runner.temp }}/manifest.plist
             ${{ runner.temp }}/install.html
 
