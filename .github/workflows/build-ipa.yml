@@ -1,53 +1,48 @@
 name: Build BYD 控车 IPA
 
+# 目标：一次跑完直接产出可被 TrollStore 安装的 IPA。
+# 不需要任何 secrets / 证书 / 描述文件 —— 用 ad-hoc 签名，TrollStore 安装时自己重签。
+# 签名里只保留 3 项 entitlements（与设备上已验证可安装的包完全一致）：
+#   application-identifier / team-identifier / get-task-allow=false
+
 on:
   workflow_dispatch:
-    inputs:
-      export_method:
-        description: "签名导出方式 (auto | development | ad-hoc | app-store-connect | enterprise)"
-        required: false
-        default: auto
-        type: choice
-        options: [auto, development, ad-hoc, app-store-connect, enterprise]
 
 permissions:
   contents: write
 
 concurrency:
   group: byd-ipa-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   PROJECT: BYDCar.xcodeproj
   SCHEME: BYDCar
-  BUNDLE_ID_DEFAULT: com.qinl.car.pub.ios
-  TEAM_ID_DEFAULT: UMGBYY432X
+  # 全新 bundle id：设备上从未出现过，不会撞到残留的安装占位。
+  # 若将来又要换，改这一行即可（其余地方全部引用它，无需改动）。
+  BUNDLE_ID: com.qinl.car.pub.ios14
+  TEAM_ID: UMGBYY432X
+  MIN_IOS: "14.0"
+  REL_TAG: byd-latest
 
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 40
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # The target device runs iOS 14.2, so we need a toolchain that still
-      # supports IPHONEOS_DEPLOYMENT_TARGET = 14.0. Xcode 16 does; the very
-      # newest Xcode may have raised its minimum deployment target, so prefer
-      # Xcode_16.x when present and only fall back to newest otherwise.
       - name: Select Xcode
         run: |
           set -euo pipefail
           XC=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1 || true)
-          if [ -z "$XC" ]; then
-            XC=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
-            echo "::warning::No Xcode 16 found, falling back to $XC"
-          fi
-          echo "Using $XC"
+          if [ -z "$XC" ]; then XC=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1); fi
           sudo xcode-select -s "$XC"
           xcodebuild -version
 
-      - name: Validate project file
+      - name: Validate project
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -55,371 +50,232 @@ jobs:
           from collections import Counter
           s = pathlib.Path('BYDCar.xcodeproj/project.pbxproj').read_text()
           defs = re.findall(r'^\t\t([0-9A-F]{24}) ', s, re.M)
-          ids = set(defs)
-          refs = set(re.findall(r'\b([0-9A-F]{24})\b', s))
-          missing = refs - ids
-          assert not missing, f'undefined refs: {missing}'
-          dups = [k for k, v in Counter(defs).items() if v > 1]
-          assert not dups, f'duplicate object definitions: {dups}'
+          ids, refs = set(defs), set(re.findall(r'\b([0-9A-F]{24})\b', s))
+          assert not (refs - ids), f'undefined refs: {refs - ids}'
+          assert not [k for k, v in Counter(defs).items() if v > 1], 'duplicate object ids'
           assert s.count('{') == s.count('}'), 'unbalanced braces'
-          print('project.pbxproj OK,', len(ids), 'objects')
+          print('pbxproj OK:', len(ids), 'objects')
           PY
 
-      - name: Detect signing assets
-        id: signcheck
-        env:
-          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
-          PROVISIONING_PROFILE_BASE64: ${{ secrets.PROVISIONING_PROFILE_BASE64 }}
-          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
-        run: |
-          if [ -n "$BUILD_CERTIFICATE_BASE64" ] && [ -n "$PROVISIONING_PROFILE_BASE64" ] && [ -n "$P12_PASSWORD" ]; then
-            echo "signing=1" >> "$GITHUB_OUTPUT"
-            echo "Signing secrets found — the IPA will be built."
-          else
-            echo "signing=0" >> "$GITHUB_OUTPUT"
-            echo "::warning::Signing secrets missing — only compile check will run."
-          fi
-
-      - name: Compile (unsigned, no secrets needed)
-        if: steps.signcheck.outputs.signing != '1'
+      # 编译时就把部署目标压到 14.0。设备是 iOS 14.2，
+      # 二进制 minos 一旦高于 14.2，TrollStore 连注册都过不去。
+      - name: Build unsigned
         run: |
           set -euo pipefail
+          rm -rf "$RUNNER_TEMP/DD"
           xcodebuild build \
             -project "$PROJECT" -scheme "$SCHEME" \
             -configuration Release \
             -destination 'generic/platform=iOS' \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            CODE_SIGNING_ALLOWED=NO \
-            IPHONEOS_DEPLOYMENT_TARGET=14.0 \
-            BYD_BUNDLE_ID="$BUNDLE_ID_DEFAULT" \
-            BYD_TEAM_ID="$TEAM_ID_DEFAULT" \
-            BYD_PROFILE_NAME="" | tee "$RUNNER_TEMP/build.log"
-          echo "✅ 编译检查通过（未签名）。填入 secrets 即可产出 IPA。"
-
-      # ---------- Signed path ----------
-      - name: Install signing assets
-        if: steps.signcheck.outputs.signing == '1'
-        env:
-          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
-          PROVISIONING_PROFILE_BASE64: ${{ secrets.PROVISIONING_PROFILE_BASE64 }}
-          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
-          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-        run: |
-          set -euo pipefail
-          CERT_PATH="$RUNNER_TEMP/build_certificate.p12"
-          PROFILE_PATH="$RUNNER_TEMP/profile.mobileprovision"
-          PROFILE_PLIST="$RUNNER_TEMP/profile.plist"
-          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
-          KC_PASS="${KEYCHAIN_PASSWORD:-BYDCar2026}"
-
-          printf '%s' "$BUILD_CERTIFICATE_BASE64" | tr -d ' \t\r\n' | openssl base64 -d -A -out "$CERT_PATH"
-          printf '%s' "$PROVISIONING_PROFILE_BASE64" | tr -d ' \t\r\n' | openssl base64 -d -A -out "$PROFILE_PATH"
-
-          security create-keychain -p "$KC_PASS" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$KC_PASS" "$KEYCHAIN_PATH"
-          security import "$CERT_PATH" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
-          security set-key-partition-list -S apple-tool:,apple: -k "$KC_PASS" "$KEYCHAIN_PATH"
-          security list-keychain -d user -s "$KEYCHAIN_PATH" login.keychain-db
-
-          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          cp "$PROFILE_PATH" ~/Library/MobileDevice/Provisioning\ Profiles/
-
-          security cms -D -i "$PROFILE_PATH" > "$PROFILE_PLIST"
-          TEAM_ID=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$PROFILE_PLIST")
-          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$PROFILE_PLIST")
-          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$PROFILE_PLIST" | cut -d. -f2-)
-          GET_TASK_ALLOW=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:get-task-allow' "$PROFILE_PLIST" 2>/dev/null || echo "false")
-          PROVISIONS_ALL=$(/usr/libexec/PlistBuddy -c 'Print :ProvisionsAllDevices' "$PROFILE_PLIST" 2>/dev/null || echo "false")
-
-          if [ -z "$BUNDLE_ID" ] || [ "$BUNDLE_ID" = "*" ]; then
-            BUNDLE_ID="$BUNDLE_ID_DEFAULT"
-            echo "::warning::Wildcard App ID; falling back to $BUNDLE_ID"
-          fi
-
-          # Resolve export method from the profile type.
-          INPUT_METHOD="${{ github.event.inputs.export_method || 'auto' }}"
-          if [ "$INPUT_METHOD" = "auto" ]; then
-            if [ "$PROVISIONS_ALL" = "true" ]; then METHOD="enterprise"
-            elif [ "$GET_TASK_ALLOW" = "true" ]; then METHOD="development"
-            else METHOD="ad-hoc"; fi
-          else
-            METHOD="$INPUT_METHOD"
-          fi
-
-          # Read the REAL certificate identity from the keychain instead of
-          # guessing from the profile type. This must match the imported p12
-          # exactly, otherwise codesign fails with "code object is not signed".
-          IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" \
-            | sed -n 's/.*"\(.*\)"/\1/p' | grep -m1 "Apple Distribution" || true)
-          if [ -z "$IDENTITY" ]; then
-            IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" \
-              | sed -n 's/.*"\(.*\)"/\1/p' | grep -m1 "Apple Development" || true)
-          fi
-          if [ -z "$IDENTITY" ]; then
-            echo "::error::No usable code-signing identity found in the imported p12."
-          fi
-
-          echo "TEAM_ID=$TEAM_ID" >> "$GITHUB_ENV"
-          echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
-          echo "BUNDLE_ID=$BUNDLE_ID" >> "$GITHUB_ENV"
-          echo "RESOLVED_METHOD=$METHOD" >> "$GITHUB_ENV"
-          echo "CODE_SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
-
-          echo "----------------------------------------"
-          echo "Identity : $IDENTITY"
-          echo "Profile  : $PROFILE_NAME"
-          echo "Bundle ID: $BUNDLE_ID"
-          echo "Method   : $METHOD"
-          echo "Team     : $TEAM_ID"
-          echo "----------------------------------------"
-
-      # Build unsigned, then sign by hand. The Xcode archive/export codesign
-      # path keeps failing on this project ("Command CodeSign failed", exit 65),
-      # while the unsigned-build + explicit codesign path is proven to produce a
-      # valid, complete seal.
-      #
-      # ROOT CAUSE of the earlier "无法安装": the actool-generated AppIcon*.png
-      # files were being deleted, but Info.plist still declares them
-      # (CFBundleIcons -> AppIcon60x60). A working reference app built with the
-      # SAME certificate, SAME provisioning profile and SAME bundle id ships
-      # those icons and installs fine. So we must KEEP the icons.
-      - name: Build unsigned app
-        if: steps.signcheck.outputs.signing == '1'
-        run: |
-          set -euo pipefail
-          rm -rf "$RUNNER_TEMP/DerivedData"
-          # No simulator products allowed: a stray Release-iphonesimulator app
-          # is already ad-hoc signed by Xcode and would poison the codesign step.
-          rm -rf "$RUNNER_TEMP/DerivedData/Build/Products/Release-iphonesimulator"
-          xcodebuild build \
-            -project "$PROJECT" -scheme "$SCHEME" \
-            -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -derivedDataPath "$RUNNER_TEMP/DD" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            IPHONEOS_DEPLOYMENT_TARGET=14.0 \
+            CODE_SIGN_IDENTITY="" \
+            IPHONEOS_DEPLOYMENT_TARGET="$MIN_IOS" \
             PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
             BYD_BUNDLE_ID="$BUNDLE_ID" \
             BYD_TEAM_ID="$TEAM_ID" \
-            BYD_PROFILE_NAME="$PROFILE_NAME" | tee "$RUNNER_TEMP/build.log"
-          APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/BYDCar.app"
+            BYD_PROFILE_NAME="" | tee "$RUNNER_TEMP/build.log"
+
+          APP="$RUNNER_TEMP/DD/Build/Products/Release-iphoneos/BYDCar.app"
           if [ ! -d "$APP" ]; then
-            APP=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -maxdepth 2 -type d -name 'BYDCar.app' -path '*Release-iphoneos*' | head -1)
+            APP=$(find "$RUNNER_TEMP/DD/Build/Products" -maxdepth 2 -type d -name 'BYDCar.app' -path '*Release-iphoneos*' | head -1)
           fi
-          [ -n "$APP" ] && [ -d "$APP" ] || { echo "::error::BYDCar.app (device build) not found after build"; exit 1; }
+          [ -d "$APP" ] || { echo "::error::BYDCar.app (device build) not found"; exit 1; }
           echo "APP_PATH=$APP" >> "$GITHUB_ENV"
+          echo "--- Info.plist ---"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist"
 
-          # ---- icons: every PNG declared by Info.plist MUST stay in the bundle ----
-          # iOS validates the legacy icon files at install time. If Info.plist
-          # declares CFBundleIconFiles=AppIcon60x60 but the bundle has no
-          # AppIcon60x60@2x.png, the IPA is rejected with "无法安装" even though
-          # codesign verifies perfectly. actool emits them from the 1024 source;
-          # synthesize anything actool skipped.
+      # 安装失败最常见的三件事：没有图标、主程序不可执行、残留旧签名。
+      - name: Prepare bundle
+        run: |
+          set -euo pipefail
+          APP="$APP_PATH"
+          EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+          echo "EXEC=$EXEC" >> "$GITHUB_ENV"
+
+          find "$APP" -type f \( -name '._*' -o -name '.DS_Store' \) -delete 2>/dev/null || true
+          rm -f "$APP/embedded.mobileprovision"
+          xattr -cr "$APP" 2>/dev/null || true
+
           SRC="BYDCar/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
-          ICON_BASES=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles' "$APP/Info.plist" 2>/dev/null \
-            | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -E '^[A-Za-z0-9_]+$' || true)
-          if [ -z "$ICON_BASES" ]; then
-            ICON_BASES="AppIcon60x60 AppIcon76x76"
-            echo "::warning::Info.plist declares no CFBundleIconFiles - assuming default icon names"
+          HIT=0
+          if [ -f "$APP/Assets.car" ]; then
+            echo "Assets.car bytes: $(stat -f%z "$APP/Assets.car")"
+            xcrun --sdk iphoneos assetutil --info "$APP/Assets.car" > "$RUNNER_TEMP/assets.json" 2>/dev/null || true
+            HIT=$(grep -c '"AppIcon"' "$RUNNER_TEMP/assets.json" 2>/dev/null || true)
+            HIT=${HIT:-0}
+            echo "AppIcon entries in Assets.car: $HIT"
+          else
+            echo "::warning::Assets.car missing"
           fi
-          echo "declared icon bases:" $ICON_BASES
 
-          ensure_png () { # $1=base name  $2=point size  $3=scale
-            local name="$1@$3x.png" px=$(( $2 * $3 ))
-            [ -f "$APP/$name" ] && return 0
-            if [ ! -f "$SRC" ]; then
-              echo "::warning::missing $name and no 1024 source to synthesize it"
-              return 0
-            fi
-            sips -z "$px" "$px" "$SRC" --out "$APP/$name" >/dev/null && echo "synthesized $name (${px}px)"
-          }
-          for base in $ICON_BASES; do
-            pts=$(echo "$base" | sed -n 's/.*[^0-9]\([0-9][0-9]*\)x[0-9][0-9]*$/\1/p')
-            pts=${pts:-60}
-            ensure_png "$base" "$pts" 2
-            ensure_png "$base" "$pts" 3
-          done
-          ensure_png "AppIcon76x76" 76 2
+          # Assets.car 里没有 AppIcon 时，退回传统 PNG 图标索引，避免装出来是个空白/灰图标。
+          if [ "$HIT" -lt 1 ] && [ -f "$SRC" ]; then
+            echo "synthesising legacy AppIcon PNGs from 1024 source"
+            sips -z 120 120 "$SRC" --out "$APP/AppIcon60x60@2x.png" >/dev/null
+            sips -z 180 180 "$SRC" --out "$APP/AppIcon60x60@3x.png" >/dev/null
+            sips -z 152 152 "$SRC" --out "$APP/AppIcon76x76@2x.png" >/dev/null
+            /usr/libexec/PlistBuddy -c 'Delete :CFBundleIcons' "$APP/Info.plist" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c 'Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles array' "$APP/Info.plist"
+            /usr/libexec/PlistBuddy -c 'Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:0 string AppIcon60x60' "$APP/Info.plist"
+            /usr/libexec/PlistBuddy -c 'Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:1 string AppIcon76x76' "$APP/Info.plist"
+          fi
 
-          echo "=== app icon files ==="
-          ls -la "$APP"/*.png 2>/dev/null | head -20 || true
-          ICON_COUNT=$( (ls "$APP"/AppIcon*.png 2>/dev/null || true) | wc -l | tr -d ' ')
-          echo "AppIcon PNG count: $ICON_COUNT"
-          [ "$ICON_COUNT" -ge 1 ] || { echo "::error::no AppIcon*.png in bundle - install would fail with 无法安装"; exit 1; }
+          ls -la "$APP"/*.png 2>/dev/null | head -10 || true
 
-      - name: Sign app and package IPA
-        if: steps.signcheck.outputs.signing == '1'
+          # 权限位：主程序必须 0755，其余资源 0644，目录 0755。
+          chmod 755 "$APP"
+          chmod 755 "$APP/$EXEC"
+          find "$APP" -type d -exec chmod 755 {} +
+          find "$APP" -type f ! -name "$EXEC" -exec chmod 644 {} +
+          chmod 755 "$APP/$EXEC"
+          ls -la "$APP/$EXEC"
+
+      - name: Sign (ad-hoc, 3 entitlements)
         run: |
           set -euo pipefail
           APP="$APP_PATH"
 
-          # Embed the provisioning profile and derive entitlements from it so
-          # the signature matches the profile exactly.
-          cp "$RUNNER_TEMP/profile.mobileprovision" "$APP/embedded.mobileprovision"
-          /usr/libexec/PlistBuddy -x -c 'Print :Entitlements' "$RUNNER_TEMP/profile.plist" > "$RUNNER_TEMP/entitlements.plist"
-
-          # Strip ONLY AppleDouble / junk. NEVER delete AppIcon*.png.
-          find "$APP" -type f \( -name '._*' -o -name '.DS_Store' \) -delete 2>/dev/null || true
-
-          # Assert the icons declared in Info.plist actually exist.
-          ICON_COUNT=0
-          for f in "$APP"/AppIcon*.png; do
-            if [ -f "$f" ]; then ICON_COUNT=$((ICON_COUNT+1)); fi
-          done
-          echo "AppIcon PNG count: $ICON_COUNT"
-          [ "$ICON_COUNT" -ge 1 ] || { echo "::error::AppIcon*.png missing - install would fail with 无法安装"; exit 1; }
-
-          # Full bundle structure for the log.
-          echo "=== app bundle structure ==="
-          find "$APP" -print | sed "s|$APP/||" | sort
-
-          # ---- 1) Normalise every icon into a plain regular file ----
-          # A symlink / hardlink / sparse placeholder inside the bundle makes
-          # codesign treat the entry as nested code and abort with
-          #   "BYDCar.app: code object is not signed at all
-          #    In subcomponent: .../AppIcon60x60@2x.png"
-          # Copy the target bytes in place so the resource is a normal file.
-          for f in "$APP"/AppIcon*.png; do
-            [ -e "$f" ] || continue
-            if [ -L "$f" ] || [ ! -f "$f" ]; then
-              tmp="$f.norm"
-              if cp -L "$f" "$tmp" 2>/dev/null; then rm -f "$f"; mv "$tmp" "$f"; echo "normalised $(basename "$f")"
-              else rm -f "$f" "$tmp"; echo "::warning::dropped unusable $(basename "$f")"; fi
-            fi
-          done
-
-          # ---- 2) Drop any pre-existing seal before signing ----
-          # Re-signing on top of a stale ad-hoc signature produces the same
-          # "not signed at all" error, so remove it first.
-          codesign --remove-signature "$APP" 2>/dev/null || true
-          rm -rf "$APP/_CodeSignature"
-          xattr -cr "$APP" 2>/dev/null || true
-
-          # Sign the bundle. No nested frameworks in this app; --deep keeps
-          # codesign from tripping over any nested object it may find.
-          sign_app () {
-            codesign --force --deep --sign "$CODE_SIGN_IDENTITY" \
-              --entitlements "$RUNNER_TEMP/entitlements.plist" \
-              --identifier "$BUNDLE_ID" \
-              --timestamp=none \
-              "$APP"
-          }
-
-          if ! sign_app; then
-            echo "::warning::codesign failed on first attempt — resetting seal and retrying"
-            rm -rf "$APP/_CodeSignature"
-            codesign --force --deep --sign - "$APP" 2>/dev/null || true
-            rm -rf "$APP/_CodeSignature"
-            if ! sign_app; then
-              echo "::error::codesign failed after retry"
-              codesign -dvvv "$APP" 2>&1 | head -30 || true
-              ls -la@ "$APP" | head -30 || true
-              exit 1
-            fi
-          fi
-
-          echo "--- signature verify ---"
-          codesign --verify --deep --strict --verbose=2 "$APP" || { echo "::error::signature verification failed"; exit 1; }
-          codesign -dvv "$APP" 2>&1 | grep -E 'Identifier|TeamIdentifier|Signature' || true
-
-          echo "--- CodeResources file coverage ---"
-          /usr/libexec/PlistBuddy -c "Print :files2" "$APP/_CodeSignature/CodeResources" 2>/dev/null | grep -c 'Dict' || true
-
-          # Package a standard IPA with zip -X (no __MACOSX / AppleDouble).
-          rm -rf "$RUNNER_TEMP/Payload"
-          mkdir -p "$RUNNER_TEMP/Payload"
-          cp -R "$APP" "$RUNNER_TEMP/Payload/"
-          (cd "$RUNNER_TEMP" && zip -q -r -X BYDCar.ipa Payload)
-          ls -lh "$RUNNER_TEMP/BYDCar.ipa"
-          echo "** EXPORT SUCCEEDED **"
-
-      - name: Build OTA manifest and install page
-        if: steps.signcheck.outputs.signing == '1'
-        id: ota
-        run: |
-          set -euo pipefail
-          VERSION="3.26.209"; BUILD="209"
-          REPO="${{ github.repository }}"
-          IPA_URL="https://github.com/$REPO/releases/latest/download/BYDCar.ipa"
-          cat > "$RUNNER_TEMP/manifest.plist" <<EOF
+          cat > "$RUNNER_TEMP/ent.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict><key>items</key><array><dict>
-          <key>assets</key><array><dict>
-          <key>kind</key><string>software-package</string>
-          <key>url</key><string>$IPA_URL</string>
-          </dict></array>
-          <key>metadata</key><dict>
-          <key>bundle-identifier</key><string>$BUNDLE_ID</string>
-          <key>bundle-version</key><string>$BUILD</string>
-          <key>kind</key><string>software</string>
-          <key>title</key><string>BYD 控车</string>
-          </dict></dict></array></dict></plist>
+          <plist version="1.0">
+          <dict>
+          <key>application-identifier</key>
+          <string>$TEAM_ID.$BUNDLE_ID</string>
+          <key>com.apple.developer.team-identifier</key>
+          <string>$TEAM_ID</string>
+          <key>get-task-allow</key>
+          <false/>
+          </dict>
+          </plist>
           EOF
-          cat > "$RUNNER_TEMP/install.html" <<EOF
-          <!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
-          <meta name="viewport" content="width=device-width,initial-scale=1">
-          <title>安装 BYD 控车</title>
-          <style>body{font-family:-apple-system,system-ui;margin:0;padding:40px 20px;background:#f5f6f8;color:#111;text-align:center}
-          a{display:inline-block;margin-top:24px;padding:14px 28px;background:#0d2b55;color:#fff;border-radius:12px;text-decoration:none;font-size:17px}
-          p{color:#555;line-height:1.6}code{background:#e8eaed;padding:2px 6px;border-radius:4px}</style></head><body>
-          <h1>BYD 控车</h1><p>版本 $VERSION (build $BUILD)</p>
-          <a href="itms-services://?action=download-manifest&amp;url=https://github.com/$REPO/releases/latest/download/manifest.plist">安装到 iPhone</a>
-          <p style="margin-top:28px;font-size:13px">请用 <b>Safari</b> 打开本页。若首次打开提示“未受信任的开发者”，请到 设置 → 通用 → VPN 与设备管理 中信任描述文件。</p>
-          <p style="font-size:12px">签名方式：$RESOLVED_METHOD</p>
-          </body></html>
-          EOF
-          echo "ipa_url=$IPA_URL" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
 
-      - name: Upload IPA
-        if: steps.signcheck.outputs.signing == '1'
+          codesign --remove-signature "$APP" 2>/dev/null || true
+          rm -rf "$APP/_CodeSignature"
+          rm -f "$APP/embedded.mobileprovision"
+
+          # 不用 --deep：本项目没有嵌套 framework，--deep 反而容易把资源当嵌套代码。
+          codesign --force --sign - \
+            --entitlements "$RUNNER_TEMP/ent.plist" \
+            --identifier "$BUNDLE_ID" \
+            --timestamp=none \
+            "$APP"
+
+          codesign --verify --strict --verbose=2 "$APP"
+
+          echo "--- signature ---"
+          codesign -dvv "$APP" 2>&1 | grep -E 'Identifier|Signature|Format' || true
+
+          echo "--- entitlements in signature ---"
+          codesign -d --entitlements :- "$APP" > "$RUNNER_TEMP/signed.ent.plist" 2>/dev/null || true
+          COUNT=$(plutil -convert json -o - "$RUNNER_TEMP/signed.ent.plist" 2>/dev/null \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin); print(len(d)); print(sorted(d), file=sys.stderr)')
+          echo "entitlement count: $COUNT"
+          [ "$COUNT" = "3" ] || { echo "::error::expected exactly 3 entitlements, got $COUNT"; exit 1; }
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/Payload" "$RUNNER_TEMP/BYDCar.ipa"
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$APP_PATH" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          zip -q -r -X BYDCar.ipa Payload
+          ls -lh BYDCar.ipa
+
+      # 解包回读做最终断言：权限位、minos、图标、bundle id。任一不满足直接红，不产出坏包。
+      - name: Verify IPA
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/BYDCar.ipa" "$BUNDLE_ID" <<'PY'
+          import sys, zipfile, plistlib, struct
+
+          ipa = sys.argv[1]
+          expect_id = sys.argv[2]
+          z = zipfile.ZipFile(ipa)
+          names = set(z.namelist())
+          APP = 'Payload/BYDCar.app'
+
+          assert APP + '/Info.plist' in names, 'Info.plist missing'
+          info = plistlib.loads(z.read(APP + '/Info.plist'))
+          exe = info['CFBundleExecutable']
+          path = f'{APP}/{exe}'
+          assert path in names, f'main binary {path} missing'
+
+          zi = z.getinfo(path)
+          mode = (zi.external_attr >> 16) & 0o777
+          print('main binary mode =', oct(mode))
+          assert mode & 0o111, f'main binary not executable ({oct(mode)}) - TrollStore would reject it'
+
+          data = z.read(path)
+          # fat 头是大端；slice 内的 mach header 是小端，别混。
+          base = 0
+          if data[:4] in (b'\xca\xfe\xba\xbe', b'\xbe\xba\xfe\xca'):
+              base = struct.unpack('>I', data[8 + 8:8 + 12])[0]
+
+          magic = struct.unpack('<I', data[base:base + 4])[0]
+          assert magic in (0xFEEDFACF, 0xFEEDFACE), f'unexpected mach header {hex(magic)}'
+          ncmds = struct.unpack('<I', data[base + 16:base + 20])[0]
+          p = base + (32 if magic == 0xFEEDFACF else 28)
+          minos = None
+          for _ in range(ncmds):
+              cmd, cmdsize = struct.unpack('<II', data[p:p + 8])
+              if cmd == 0x32:                      # LC_BUILD_VERSION
+                  v = struct.unpack('<I', data[p + 12:p + 16])[0]
+                  minos = (v >> 16, (v >> 8) & 0xFF)
+              elif cmd == 0x25:                    # LC_VERSION_MIN_IPHONEOS
+                  v = struct.unpack('<I', data[p + 8:p + 12])[0]
+                  minos = (v >> 16, (v >> 8) & 0xFF)
+              p += cmdsize
+
+          print('minos =', minos)
+          assert minos is not None, 'no minimum OS load command found'
+          assert minos <= (14, 2), f'minos {minos} > 14.2 - device would refuse to install'
+
+          print('bundle id =', info.get('CFBundleIdentifier'),
+                '| version =', info.get('CFBundleShortVersionString'), info.get('CFBundleVersion'))
+          assert info.get('CFBundleIdentifier') == expect_id, \
+              f"bundle id mismatch: {info.get('CFBundleIdentifier')} != {expect_id}"
+
+          icons = sorted(n for n in names if n.startswith(APP + '/AppIcon') and n.endswith('.png'))
+          has_car = (APP + '/Assets.car') in names
+          print('AppIcon PNGs:', icons)
+          print('Assets.car present:', has_car)
+          assert icons or has_car, 'no icon resource at all'
+
+          import os
+          print('IPA OK | entries =', len(names), '| size =', round(os.path.getsize(ipa) / 1048576, 2), 'MB')
+          PY
+
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: byd-car-ipa
-          path: |
-            ${{ runner.temp }}/BYDCar.ipa
-            ${{ runner.temp }}/manifest.plist
-            ${{ runner.temp }}/install.html
+          name: BYDCar-ipa
+          path: ${{ runner.temp }}/BYDCar.ipa
+          if-no-files-found: error
 
       - name: Publish release
-        if: steps.signcheck.outputs.signing == '1'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: BYD 控车 build ${{ github.run_number }}
+          tag_name: byd-latest
+          name: BYD 控车（最新构建）
           body: |
-            BYD 控车 iOS 版 · 3.26.209
-            版本 3.26.209 · build 209 · 签名方式 ${{ env.RESOLVED_METHOD }}
+            BYD 控车 iOS 3.26.209 · 部署目标 iOS 14.0 · bundle id `com.qinl.car.pub.ios14`
 
-            **iPhone 安装（Safari 打开）**
-            https://github.com/${{ github.repository }}/releases/latest/download/install.html
-
-            **IPA 直链（电脑下载）**
-            ${{ steps.ota.outputs.ipa_url }}
-
-          files: |
-            ${{ runner.temp }}/BYDCar.ipa
-            ${{ runner.temp }}/manifest.plist
-            ${{ runner.temp }}/install.html
+            **安装**
+            下载 `BYDCar.ipa` → 用 LcSign 签名安装。
+            若装完图标仍是灰色云朵，说明系统里还留着旧 id 的安装占位，先删掉那个灰图标再装。
+          files: ${{ runner.temp }}/BYDCar.ipa
 
       - name: Summary
         run: |
           {
-            echo "## BYD 控车 构建结果"
+            echo "## 构建成功"
             echo ""
-            if [ "${{ steps.signcheck.outputs.signing }}" = "1" ]; then
-              echo "✅ 签名 IPA 已生成并发布。"
-              echo ""
-              echo "- **iPhone 安装页（Safari）**: https://github.com/${{ github.repository }}/releases/latest/download/install.html"
-              echo "- **IPA 直链**: https://github.com/${{ github.repository }}/releases/latest/download/BYDCar.ipa"
-              echo "- 签名方式：${{ env.RESOLVED_METHOD }}"
-            else
-              echo "✅ 编译检查已通过（未签名）。"
-              echo "填入 4 个 secrets 后重新运行即可产出 IPA："
-              echo "\`BUILD_CERTIFICATE_BASE64\` / \`P12_PASSWORD\` / \`PROVISIONING_PROFILE_BASE64\` / \`KEYCHAIN_PASSWORD\`"
-            fi
+            echo "- IPA 直链：https://github.com/${{ github.repository }}/releases/download/byd-latest/BYDCar.ipa"
+            echo "- 签名：ad-hoc（无证书），entitlements 仅 3 项"
+            echo "- 部署目标：iOS $MIN_IOS / bundle id: $BUNDLE_ID"
           } >> "$GITHUB_STEP_SUMMARY"
