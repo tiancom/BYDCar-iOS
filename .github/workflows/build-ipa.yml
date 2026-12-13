@@ -195,27 +195,43 @@ jobs:
           [ -n "$APP" ] || { echo "::error::BYDCar.app not found after build"; exit 1; }
           echo "APP_PATH=$APP" >> "$GITHUB_ENV"
 
-          # Ensure the legacy icon files declared in Info.plist actually exist.
-          # actool normally emits them from the 1024 source; if it didn't, we
-          # synthesize the exact filenames iOS validates at install time.
+          # ---- icons: every PNG declared by Info.plist MUST stay in the bundle ----
+          # iOS validates the legacy icon files at install time. If Info.plist
+          # declares CFBundleIconFiles=AppIcon60x60 but the bundle has no
+          # AppIcon60x60@2x.png, the IPA is rejected with "无法安装" even though
+          # codesign verifies perfectly. actool emits them from the 1024 source;
+          # synthesize anything actool skipped.
           SRC="BYDCar/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
-          ensure_icon () {
-            local size="$1" name="$2"
-            if [ ! -f "$APP/$name" ]; then
-              if [ -f "$SRC" ]; then
-                sips -z "$size" "$size" "$SRC" --out "$APP/$name" >/dev/null
-                echo "synthesized $name ($size)"
-              else
-                echo "::warning::source icon $SRC missing; cannot synthesize $name"
-              fi
+          ICON_BASES=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles' "$APP/Info.plist" 2>/dev/null \
+            | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -E '^[A-Za-z0-9_]+$' || true)
+          if [ -z "$ICON_BASES" ]; then
+            ICON_BASES="AppIcon60x60 AppIcon76x76"
+            echo "::warning::Info.plist declares no CFBundleIconFiles - assuming default icon names"
+          fi
+          echo "declared icon bases:" $ICON_BASES
+
+          ensure_png () { # $1=base name  $2=point size  $3=scale
+            local name="$1@$3x.png" px=$(( $2 * $3 ))
+            [ -f "$APP/$name" ] && return 0
+            if [ ! -f "$SRC" ]; then
+              echo "::warning::missing $name and no 1024 source to synthesize it"
+              return 0
             fi
+            sips -z "$px" "$px" "$SRC" --out "$APP/$name" >/dev/null && echo "synthesized $name (${px}px)"
           }
-          ensure_icon 120 "AppIcon60x60@2x.png"
-          ensure_icon 180 "AppIcon60x60@3x.png"
-          ensure_icon 152 "AppIcon76x76@2x~ipad.png"
+          for base in $ICON_BASES; do
+            pts=$(echo "$base" | sed -n 's/.*[^0-9]\([0-9][0-9]*\)x[0-9][0-9]*$/\1/p')
+            pts=${pts:-60}
+            ensure_png "$base" "$pts" 2
+            ensure_png "$base" "$pts" 3
+          done
+          ensure_png "AppIcon76x76" 76 2
 
           echo "=== app icon files ==="
-          ls -la "$APP"/*.png 2>/dev/null || echo "::warning::no PNG icons present"
+          ls -la "$APP"/*.png 2>/dev/null | head -20 || true
+          ICON_COUNT=$( (ls "$APP"/AppIcon*.png 2>/dev/null || true) | wc -l | tr -d ' ')
+          echo "AppIcon PNG count: $ICON_COUNT"
+          [ "$ICON_COUNT" -ge 1 ] || { echo "::error::no AppIcon*.png in bundle - install would fail with 无法安装"; exit 1; }
 
       - name: Sign app and package IPA
         if: steps.signcheck.outputs.signing == '1'
@@ -233,7 +249,9 @@ jobs:
 
           # Assert the icons declared in Info.plist actually exist.
           ICON_COUNT=0
-          for f in "$APP"/AppIcon*.png; do [ -f "$f" ] && ICON_COUNT=$((ICON_COUNT+1)); done
+          for f in "$APP"/AppIcon*.png; do
+            if [ -f "$f" ]; then ICON_COUNT=$((ICON_COUNT+1)); fi
+          done
           echo "AppIcon PNG count: $ICON_COUNT"
           [ "$ICON_COUNT" -ge 1 ] || { echo "::error::AppIcon*.png missing - install would fail with 无法安装"; exit 1; }
 
