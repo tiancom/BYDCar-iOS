@@ -64,22 +64,14 @@
 		EC5CF9CB5E228237299F87B8 /* BYDCar */ = {
 			isa = PBXGroup;
 			children = (
-				EC5CF9CB5E228237299F87B8 /* BYDCar */,
-				D0D4344AB022A0DCEEAB2CF0 /* Assets.xcassets */,
-				62A10C748CE5CF682C0C2DC6 /* UIAssets */,
-				F9ED0A31529A014CDF69D388 /* Resources */,
-				26858F66DF8624867574B286 /* Info.plist */,
-			);
-			path = BYDCar;
-			sourceTree = "<group>";
-		};
-		EC5CF9CB5E228237299F87B8 /* BYDCar */ = {
-			isa = PBXGroup;
-			children = (
 				A1CCD4E840789CB533D41925 /* App */,
 				1D294C114BDF53E0B4CECFE4 /* BLE */,
 				5F83FEADD1B2DFBD71F95188 /* Bridge */,
 				8CC06A4482A13F8814B16DE7 /* Cloud */,
+				D0D4344AB022A0DCEEAB2CF0 /* Assets.xcassets */,
+				62A10C748CE5CF682C0C2DC6 /* UIAssets */,
+				F9ED0A31529A014CDF69D388 /* Resources */,
+				26858F66DF8624867574B286 /* Info.plist */,
 			);
 			path = BYDCar;
 			sourceTree = "<group>";
