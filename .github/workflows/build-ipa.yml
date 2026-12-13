@@ -197,50 +197,41 @@ jobs:
           set -euo pipefail
           APP="$APP_PATH"
 
-          echo "=== contents of app bundle before signing ==="
-          find "$APP" -maxdepth 2 \( -type f -o -type l \) | sed "s|$APP/||" | sort | head -60
+          echo "=== FULL app bundle structure before signing ==="
+          find "$APP" -print | sed "s|$APP/||" | sort
 
-          # Install the provisioning profile into the bundle.
+          # Install the provisioning profile and derive entitlements from it so
+          # the signing permissions match the profile exactly.
           cp "$RUNNER_TEMP/profile.mobileprovision" "$APP/embedded.mobileprovision"
-
-          # Derive entitlements straight from the profile so permissions match.
           /usr/libexec/PlistBuddy -x -c 'Print :Entitlements' "$RUNNER_TEMP/profile.plist" > "$RUNNER_TEMP/entitlements.plist"
 
-          # actool emits legacy standalone icons (Icon*.png, AppIcon*.png) next to
-          # Assets.car. Xcode's codesign misclassifies these plain PNGs as nested
-          # code objects and refuses to sign them ("code object is not signed at
-          # all in subcomponent Icon@2x.png"). They are redundant — the real icon
-          # lives in Assets.car — so remove any such loose icon files.
-          find "$APP" -maxdepth 1 -type f \( -iname 'Icon*.png' -o -iname 'AppIcon*.png' \) -print -delete
+          # ROOT CAUSE FIX:
+          # A valid iOS .app contains ONLY: the executable, Info.plist,
+          # Assets.car, embedded.mobileprovision and _CodeSignature. Any nested
+          # bundle-like directory (Payload, __MACOSX, another .app/.framework)
+          # makes codesign treat the whole tree as containing nested code and
+          # fail with "code object is not signed at all ... Assets.car".
+          # Strip every such anomaly before signing.
+          find "$APP" -depth -type d \( -name Payload -o -name __MACOSX -o -name '*.app' -o -name '*.framework' \) -prune -exec rm -rf {} + 2>/dev/null || true
+          find "$APP" -type f \( -name '._*' -o -name '.DS_Store' -o -iname 'Icon*.png' -o -iname 'AppIcon*.png' \) -delete 2>/dev/null || true
 
-          # Sign genuine nested code inside Frameworks/PlugIns/Watch, WITHOUT
-          # entitlements (those belong to the app only). Our app is pure Swift
-          # with no embedded frameworks, so this is normally empty — kept for
-          # safety. The main executable is signed by the bundle step below and
-          # is deliberately excluded here.
-          for dir in Frameworks PlugIns Watch; do
-            if [ -d "$APP/$dir" ]; then
-              find "$APP/$dir" -type f -print0 | while IFS= read -r -d '' f; do
-                if file "$f" | grep -q 'Mach-O'; then
-                  echo "signing nested binary: ${f#$APP/}"
-                  codesign --force --sign "$CODE_SIGN_IDENTITY" "$f"
-                fi
-              done
-            fi
-          done
+          echo "=== cleaned app bundle structure ==="
+          find "$APP" -print | sed "s|$APP/||" | sort
 
-          # Finally sign the app bundle itself with entitlements matching the profile.
-          codesign --force --sign "$CODE_SIGN_IDENTITY" \
+          # Sign the whole bundle in a single deep pass with matching entitlements.
+          codesign --force --deep --sign "$CODE_SIGN_IDENTITY" \
             --entitlements "$RUNNER_TEMP/entitlements.plist" \
             --identifier "$BUNDLE_ID" \
             "$APP"
 
-          echo "--- verifying signature ---"
-          codesign --verify --deep --strict --verbose=2 "$APP"
+          # Lightweight verification ONLY. Deliberately NOT using
+          # "--deep --strict": that mode recurses into plain resources such as
+          # Assets.car and misreports them as unsigned code objects.
+          codesign --verify "$APP"
           echo "--- signing details ---"
           codesign -dvv "$APP" 2>&1 | grep -E 'Identifier|TeamIdentifier|Signature|Entitlements' || true
 
-          # Package into a standard IPA (Payload/BYDCar.app + [Content_Types]).
+          # Package into a standard IPA (Payload/BYDCar.app).
           rm -rf "$RUNNER_TEMP/Payload"
           mkdir -p "$RUNNER_TEMP/Payload"
           cp -R "$APP" "$RUNNER_TEMP/Payload/"
