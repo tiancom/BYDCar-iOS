@@ -191,6 +191,33 @@ jobs:
           echo "APP_PATH=$APP" >> "$GITHUB_ENV"
           echo "Built unsigned app at $APP"
 
+      - name: Package clean unsigned IPA (for third-party re-signing)
+        if: steps.signcheck.outputs.signing == '1'
+        run: |
+          set -euo pipefail
+          APP="$APP_PATH"
+          echo "=== packaging CLEAN UNSIGNED IPA ==="
+
+          # An IPA that will be re-signed by a third-party tool (e.g. 爱思助手)
+          # must NOT carry a private Ad Hoc provisioning profile. That profile
+          # (Team UMGBYY432X, 1 device) conflicts with the tool's own signing
+          # certificate (a different team), and iOS then refuses to install
+          # with a generic "无法安装" error. Build a pristine unsigned copy:
+          # no embedded.mobileprovision, no _CodeSignature, no AppleDouble.
+          rm -rf "$RUNNER_TEMP/CleanApp" "$RUNNER_TEMP/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/CleanApp"
+          rm -rf "$RUNNER_TEMP/CleanApp/_CodeSignature"
+          rm -f "$RUNNER_TEMP/CleanApp/embedded.mobileprovision"
+          find "$RUNNER_TEMP/CleanApp" -name '._*' -delete 2>/dev/null || true
+          find "$RUNNER_TEMP/CleanApp" -name '.DS_Store' -delete 2>/dev/null || true
+
+          # Standard IPA layout, standard zip (no __MACOSX / AppleDouble).
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$RUNNER_TEMP/CleanApp" "$RUNNER_TEMP/Payload/BYDCar.app"
+          (cd "$RUNNER_TEMP" && zip -q -r -X BYDCar-unsigned.ipa Payload)
+          ls -lh "$RUNNER_TEMP/BYDCar-unsigned.ipa"
+          echo "** CLEAN UNSIGNED IPA READY **"
+
       - name: Sign app and package IPA
         if: steps.signcheck.outputs.signing == '1'
         run: |
@@ -293,6 +320,7 @@ jobs:
           name: byd-car-ipa
           path: |
             ${{ runner.temp }}/BYDCar.ipa
+            ${{ runner.temp }}/BYDCar-unsigned.ipa
             ${{ runner.temp }}/manifest.plist
             ${{ runner.temp }}/install.html
 
@@ -311,8 +339,13 @@ jobs:
 
             **IPA 直链（电脑下载）**
             ${{ steps.ota.outputs.ipa_url }}
+
+            **用爱思助手签名安装（推荐）**
+            下载 BYDCar-unsigned.ipa（干净未签名版，不含私有描述文件），
+            在爱思助手里选「签名并安装」，bundle id 可改成任意未用过的 id。
           files: |
             ${{ runner.temp }}/BYDCar.ipa
+            ${{ runner.temp }}/BYDCar-unsigned.ipa
             ${{ runner.temp }}/manifest.plist
             ${{ runner.temp }}/install.html
 
@@ -326,6 +359,7 @@ jobs:
               echo ""
               echo "- **iPhone 安装页（Safari）**: https://github.com/${{ github.repository }}/releases/latest/download/install.html"
               echo "- **IPA 直链**: https://github.com/${{ github.repository }}/releases/latest/download/BYDCar.ipa"
+              echo "- **干净未签名 IPA（供爱思重签）**: https://github.com/${{ github.repository }}/releases/latest/download/BYDCar-unsigned.ipa"
               echo "- 签名方式：${{ env.RESOLVED_METHOD }}"
             else
               echo "✅ 编译检查已通过（未签名）。"
